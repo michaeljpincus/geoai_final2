@@ -8,3 +8,7 @@ counties.geojson
 *.csv
 *.geojson
 tl_2024_us_internationalboundary/
+*.csv
+*.env
+*.png
+ne_50m_admin_0_boundary_lines_land/
