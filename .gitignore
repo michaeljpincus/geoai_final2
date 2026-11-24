@@ -4,3 +4,7 @@
 .env.*.local
 census_merged.geojson
 counties.geojson
+/fonts
+*.csv
+*.geojson
+tl_2024_us_internationalboundary/
