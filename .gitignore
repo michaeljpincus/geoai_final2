@@ -12,3 +12,5 @@ tl_2024_us_internationalboundary/
 *.env
 *.png
 ne_50m_admin_0_boundary_lines_land/
+*.xlsx
+*.txt
