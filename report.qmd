@@ -1,0 +1,318 @@
+---
+title: "Modeling voter swing from 2024 in the 2026 United States Senate Election "
+subtitle: "A survey of machine learning methods"
+editor: visual
+author: Michael Pincus
+date: 11-26-26
+format:
+  html:
+   code-fold: true
+   include-in-header:
+      text: |
+        <link rel="preconnect" href="https://fonts.googleapis.com"
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,700;1,400&family=Roboto+Serif:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+        <style>
+          body { font-family: 'Roboto', sans-serif; }
+          h1, h2, h3, h4, h5, h6, .title, .subtitle { font-family: 'Roboto Serif', serif; }
+          h1 { font-weight: 900; }
+          h2 { font-weight: 800; }
+          h3 { font-weight: 700; }
+          .subtitle {font-weight: 400;}
+        </style>
+---
+
+# 1. Introducton
+
+# 2. Methods
+
+## 2.1 Data Collection
+
+Data collection for this project was collected in
+
+### Setup
+
+Before collecting predictor data, I started my project by collecting geographic data to lay the foundation for my dataset. I downloaded shapefiles of all US counties from the Census.gov TIGER/Line shapefile dataset, which I then filtered only to include states with a senate election in 2026.
+
+I opted to use post-2022 state house districts for Alaska, as it is the unit of choice for major US news networks such as the Associated Press, the New York Times, and the Wall Street Journal. Alaska does not have traditional counties, rather having organized and unorganized boroughs. Census data is available both at the borough level and the house district level, which further justified my unit choice for the state. For each house district's unique key in my dataframe, I combined Alaska's state FIPS code of `02` with `001` for House District 1, `002` for House District 2, and so on. House district shapefiles were downloaded from elections.alaska.gov.
+
+### 2026 election data
+
+I collected county-level results for the November 3, 2026 US Senate elections by hand from the Associated Press (AP) election results website. For each state that held a Senate race, I copied every candidate's vote total from apnews.com's county-level results pages into a spreadsheet. I then matched each row to its Census geography by FIPS code. AP reports Alaska's results by state house district rather than by borough, so I matched those to its state house districts. I accessed the results on November 21st, so they reflect AP's vote count at that time. Some states had not yet certified their results, so final certified totals may differ slightly.
+
+Four New England states having senate elections in 2026 including Maine, New Hampshire, Rhode Island, and Massachusetts report election data by town, displayed this way on apnews.com. The Wall Street Journal reports AP data in these states by county, so their data was collected from wsj.com instead.
+
+### Demographic data
+
+I collected demographic data from the American Community Survey's 5-year estimates from 2020-2024 (pulled from the API's `acs5` endpoint using `year=2024`). This data was pulled for counties in every state with a 2026 senate election.
+
++----------------------+------------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Feature              | Table                                                                                          | Variables used                                                                                                                                                 |
++======================+================================================================================================+================================================================================================================================================================+
+| `pct_bachelors_plus` | **B15003**: Educational Attainment for the Population 25 Years and Over                        | (B15003_022 *Bachelor's degree* + B15003_023 *Master's degree* + B15003_024 *Professional school degree* + B15003_025 *Doctorate degree*) ÷ B15003_001 *Total* |
++----------------------+------------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `pct_black_nh`       | **B03002**: Hispanic or Latino Origin by Race                                                  | B03002_004 *Not Hispanic or Latino: Black or African American alone* ÷ B03002_001 *Total*                                                                      |
++----------------------+------------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `pct_hispanic`       | **B03002**: Hispanic or Latino Origin by Race                                                  | B03002_012 *Hispanic or Latino* ÷ B03002_001 *Total*                                                                                                           |
++----------------------+------------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `median_age`         | **B01002**: Median Age by Sex                                                                  | B01002_001 *Median age: Total*                                                                                                                                 |
++----------------------+------------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `median_hh_income`   | **B19013**: Median Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars) | B19013_001 *Median household income in the past 12 months (in 2024 inflation-adjusted dollars)*                                                                |
++----------------------+------------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `pop_density`        | **B01003**: Total Population                                                                   | B01003_001 *Total* ÷ land area (from TIGER/Line shapefiles)                                                                                                    |
++----------------------+------------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+For modeling purposes, I transformed `pop_density` to `log_pop_density` using the `np.log1p()` method due to right-skewed data.
+
+### 2020 and 2024 election data
+
+I collected data from both the 2020 and 2024 US presidential election from the MIT Election Lab's county-level presidential election returns dataset, which I used to create the following features:
+
++------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Feature                | Description                                                                                                                                                                                                                                                                                                                                   |
++========================+===============================================================================================================================================================================================================================================================================================================================================+
+| `relative_shift`       | The dependent variable in my dataset. The change in a county's Republican-minus-Democratic margin from the 2024 presidential election to the 2026 Senate election, minus the average of that change across all counties in its stat. Negative values mean the county moved further toward Democrats than its state's counties did on average. |
+|                        |                                                                                                                                                                                                                                                                                                                                               |
+|                        | This variable was chosen over raw 2024-2026 shift due to the geographic cross-validation architecture of my model. By using shift relative to statewide shifts, the variable eliminates state-level factors such as candidate choice.                                                                                                         |
++------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `senate_margin_2026`   | Vote margin in points, D-/R+, 2026 senate election                                                                                                                                                                                                                                                                                            |
++------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `pres_margin_2024`     | Vote margin in points, D-/R+, 2024 presidential election                                                                                                                                                                                                                                                                                      |
++------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `shift_2024_2026`      | Raw county D-/R+ shift from 2024 to 2026                                                                                                                                                                                                                                                                                                      |
++------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `pres_shift_2020_2024` | Raw county D-/R+ shift from 2020 to 2026. Later becomes a relative shift once all variables are centered relative to state averages.                                                                                                                                                                                                          |
++------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+### Distance to southern border
+
+I pulled a shapefile of the US-Mexico border from Natural Earth and calculated the distance from each polygon centroid to the border.
+
+Due to right-skewed data, the feature I included in my model is `log_dist_to_mexico`, using the `np.log1p()` command.
+
+### Data centers
+
+I used the IM3 Open Source Data Center Atlas to pull a shapefile of data centers in the US. The point data was spatially joined with my county layer to create a `has_datacenter` binary variable.
+
+### Exposure to gas prices
+
+In lieu of reliable data on gas prices per county, I opted to create three features using the same ACS 5YE API call as before:
+
++--------------------+---------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------+
+| Feature            | Table                                                                     | Variables used                                                                                                                |
++====================+===========================================================================+===============================================================================================================================+
+| `pct_drive_alone`  | **B08301**: Means of Transportation to Work                               | B08301_003 *Car, truck, or van: Drove alone* ÷ B08301_001 *Total*                                                             |
++--------------------+---------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------+
+| `mean_commute_min` | **B08013**: Aggregate Travel Time to Work (in Minutes) of Workers by Sex\ | B08013_001 *Aggregate travel time to work (in minutes): Total* ÷ (B08301_001 *Total* − B08301_021 *Worked from home*)         |
+|                    | **B08301**: Means of Transportation to Work                               |                                                                                                                               |
++--------------------+---------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------+
+| `pct_no_vehicle`   | **B25044**: Tenure by Vehicles Available                                  | (B25044_003 *Owner occupied: No vehicle available* + B25044_010 *Renter occupied: No vehicle available*) ÷ B25044_001 *Total* |
++--------------------+---------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------+
+
+These variables measure dependence on driving, and indirectly aim to capture impact of fuel prices.
+
+### Religion
+
+Using data from the 2020 US Religion Census, I extracted county-level share of evangelical and catholic individuals to create the columns `EVANRATE_2020` and `CATHRATE_2020` respectively.
+
+Due to right-skewed data, the `np.log1p()` method was used to create `log_EVANRATE_2020` and `log_CATHRATE_2020` for my models.
+
+These features could not be built for Alaska, due to its state house districts being updated in 2022.
+
+### Affordability indicators
+
+I attempted to capture affordability through creating several features built from ACS 5YE tables:
+
++-----------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Variable                    | Description                                                                                                                                                                                  | Source tables                                                                                                                                                                             |
++=============================+==============================================================================================================================================================================================+===========================================================================================================================================================================================+
+| `pct_renters_cost_burdened` | Share of renting households that spend 30% or more of their income on rent, the standard federal definition of "cost burdened."                                                              | **B25070**: Gross Rent as a Percentage of Household Income in the Past 12 Months (ACS 5-year, 2020–2024). (B25070_007 + B25070_008 + B25070_009 + B25070_010) ÷ (B25070_001 − B25070_011) |
++-----------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `rent_growth_pct`           | \% change in median gross rent between the 2015–2019 and 2020–2024 ACS periods.                                                                                                              | **B25064**: Median Gross Rent (Dollars) (ACS 5-year, 2015–2019 and 2020–2024). B25064_001                                                                                                 |
++-----------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `income_growth_pct`         | \% change in median household income between the 2015–2019 and 2020–2024 ACS periods.                                                                                                        | **B19013**: Median Household Income in the Past 12 Months (ACS 5-year, 2015–2019 and 2020–2024). B19013_001                                                                               |
++-----------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `rent_squeeze_pts`          | **Rent growth minus income growth** in percentage points. Positive means rents rose faster than incomes; negative means incomes caught up. This column measures the change in affordability. | Derived from **B25064** and **B19013** (`rent_growth_pct` − `income_growth_pct`)                                                                                                          |
++-----------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `unemp_rate_2026`           | Average county unemployment rate over the 2026 months available so far.                                                                                                                      | **BLS Local Area Unemployment Statistics (LAUS)**, county data file `la.data.64.County`, unemployment rate series (measure code 03)                                                       |
++-----------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `unemp_change_pts`          | 2026 unemployment − 2024 unemployment, comparing the same months in both years. Positive means the job market weakened.                                                                      | **BLS LAUS**, same file and series, 2024 and 2026 monthly values                                                                                                                          |
++-----------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+The only feature that could cover Alaska is `pct_renters_cost_burdened`, as its state house districts were finalized in 2022. The Bureau of Labor Statistics furthermore only reports Alaskan data at the borough level, not at the house district level.
+
+### Reliability of census estimates 
+
+In the final step of data wrangling before building my models, I calculated the reliability of each feature taken from an ACS 5YE table. I measured reliability as the share of a feature's variation across units that is real, not sampling error.
+
+I first converted each ACS margin of error to a standard error by dividing it by 1.645 (because ACS margins are 90% intervals), and then carried those errors through each derived feature using the Census Bureau's formulas for sums, proportions, and ratios.
+
+For each feature, I then compared the average sampling variance of the estimates to the total variance of the estimates across units:
+
+$$
+\text{reliability}=1-\frac{\text{mean}(\text{SE}^2_i)}{\text{Var}(\hat{x}_i)}
+$$
+
+which estimates the share of the variation across units that reflects true differences rather than sampling error. For this project, I used a threshold of reliability above 70% to keep in my model.
+
+Based on this criteria, the following features did not meet my reliability threshold, and where dropped from my model features: `pct_renters_cost_burdened`, `rent_squeeze_pts`, `rent_growth_pct`, `income_growth_pct`, `unemployment_rate_acs`. All of these features were built from my affordability indicators step, and not including these indicators due to lack of Census reliability is a limitation of my models.
+
+## 2.2 Modeling
+
+### Setup 
+
+All models in my project shared the following setup:
+
+| Setting | Value | Justification |
+|----|----|----|
+| Target | `relative_shift`: each unit's shift minus its state's average shift | Every county in a state had the same Senate candidates, so taking out the state average removes candidate effects. It's equivalent to adding state fixed effects. |
+| Feature centering | Every feature is expressed relative to its state's average | This matches the target, so the models learn how counties differ *within* a state. |
+| Prediction centering | Predictions are re-centered within each state | Centered features don't guarantee centered predictions in the tree models, and this puts every model's predictions on the same scale as the target. |
+| Excluded states | MT, ID, NE, SD | These races had no Democratic nominee, so they aren't comparable. |
+| Dropped units | 42 units: Alaska's 40 districts, plus 1 county each in TX and NM | Alaska's 2020–2024 presidential margins were calculated under different district boundaries. The TX and NM counties were missing ACS values. |
+| Final sample | 2,181 units in 30 states | Every model is evaluated on the same units, so the comparisons are fair. |
+| Outer validation | Leave-one-state-out (30 folds) | Each state is predicted by a model that never saw it. That tests whether patterns carry across states, and it stops neighboring counties in the same state from leaking information into the test set. |
+| Inner tuning | `GridSearchCV` with `GroupKFold(5)`, grouped by state, inside each outer fold | Tuning is split by state too, so the hyperparameters are chosen without ever seeing the held-out state. |
+| Tuning metric | Mean absolute error | It's in the same units as the target (points), and a few extreme counties, like those in South Texas, pull on it less than on RMSE. |
+| Baseline | Predict 0, which is the state average | This is the benchmark every model has to beat (MAE 3.545). |
+
+### Model Evaluation
+
+Two criteria were used to evaluate models: mean absolute error (MAE) and root mean squared error (RMSE).
+
+#### Mean absolute Error
+
+#### Root mean squared error 
+
+The models I ran include the following:
+
+### Ordinary Least Squares
+
+Ordinary Least Squares (OLS) regression fits a straight-line relationship between the features and the outcome. It chooses the coefficients that make the sum of squared prediction errors as small as possible. It has no hyperparameters, and coefficients can be read directly, so it serves as an interpretable benchmark for the more flexible models.
+
+$$
+\begin{aligned}
+\hat{y}_i &= \beta_0 + \sum_{j=1}^{p} \beta_j x_{ij} \\
+\hat{\boldsymbol{\beta}} &= \arg\min_{\boldsymbol{\beta}} \sum_{i=1}^{n} \left( y_i - \beta_0 - \mathbf{x}_i^\top \boldsymbol{\beta} \right)^2
+\end{aligned}
+$$
+
+|  |  |
+|----|----|
+| **Fixed settings** | **Justification** |
+| Features standardized with `StandardScaler` | It's the simplest interpretable benchmark. Standardizing puts the coefficients in points per 1 SD, so I can compare them. |
+
+### Lasso Regression
+
+Lasso is linear regression with an L1 penalty on the size of the coefficients. The penalty can shrink weak coefficients all the way to zero, so the model selects features as it fits. The strength of the penalty, $\alpha$, is tuned by cross-validation.
+
+$$
+\hat{\boldsymbol{\beta}} = \arg\min_{\boldsymbol{\beta}} \; \sum_{i=1}^{n} \left( y_i - \beta_0 - \mathbf{x}_i^\top \boldsymbol{\beta} \right)^2 + \alpha \sum_{j=1}^{p} \beta_j^2
+$$
+
+|  |  |  |  |
+|----|----|----|----|
+| **Fixed settings** | **Tuned settings** | **Most common choice across folds** | **Justification** |
+| Standardized; `max_iter=50,000` | `alpha`: 30 values from 0.001 to ≈3.16, evenly spaced on a log scale | $\alpha$ = 0.001 (20 of 30 folds); α = 0.007 when fit on all states | The L1 penalty can drop weak features to 0, which tests which ones matter. The high `max_iter` lets it converge at small α. Standardizing is required so the penalty treats every feature the same. |
+
+### Ridge Regression
+
+Ridge is linear regression with an L2 penalty that pulls all coefficients toward zero without ever setting them *exactly* to zero. This makes estimates more stable when features are correlated, because related features share the weight of trading back and forth. As with Lasso, $\alpha$ is tuned by cross-validation.
+
+$$
+\hat{\boldsymbol{\beta}} = \arg\min_{\boldsymbol{\beta}} \; \sum_{i=1}^{n} \left( y_i - \beta_0 - \mathbf{x}_i^\top \boldsymbol{\beta} \right)^2 + \alpha \sum_{j=1}^{p} \beta_j^2
+$$
+
+|  |  |  |  |
+|----|----|----|----|
+| **Fixed settings** | **Tuned settings** | **Most common choice across folds** | **Justification** |
+| Standardized | `alpha`: 30 values from 0.01 to 10,000, evenly spaced on a log scale | $\alpha$ ≈ 53.0 (23 of 30 folds, and also on all states) | The L2 penalty shrinks correlated features, like Hispanic share and the prior shift ($r$ = 0.44), without dropping them. That stabilizes the coefficients. |
+
+### Decision Tree
+
+A regression tree splits the data again and again, at each step choosing one feature and threshold that best separate the outcome into two groups. Each final group, or leaf, predicts the average outcome of the trading units in it. Trees can capture nonlinear relationships and interactions without these being specified in advance, but a single tree is unstable. Its maximum depth and minimum leaf size are tuned to control overfitting.
+
+$$
+\hat{y}(\mathbf{x}) = \sum_{m=1}^{M} c_m \, \mathbb{1}(\mathbf{x} \in R_m),\qquad c_m = \frac{1}{|R_m|}\sum_{i \in R_m} y_i
+$$
+
+Each split picks the feature $j$ and threshold $s$ that minimize the squared error in the two resulting groups:
+
+$$
+\min_{j,\,s} \left[ \sum_{i \in R_L(j,s)} \left(y_i - \bar{y}_{L}\right)^2 + \sum_{i \in R_R(j,s)} \left(y_i - \bar{y}_{R}\right)^2 \right]
+$$
+
+Here, $R_m$ is the region covered by leaf $m$, and $1(\cdot)$ equals 1 when $\mathbf{x}$ falls in that region, and 0 otherwise.
+
++--------------------+-----------------------------------------+-----------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                    |                                         |                                                           |                                                                                                                                                                                                         |
++====================+=========================================+===========================================================+=========================================================================================================================================================================================================+
+| **Fixed settings** | **Tuned settings**                      | **Most common choice across folds**                       | **Justification**                                                                                                                                                                                       |
++--------------------+-----------------------------------------+-----------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `random_state=0`   | `max_depth`: 2, 3, 4, 5, 6, 8, None\    | Depth 6, leaf 10 (10 of 30 folds, and also on all states) | Depth and leaf size limit overfitting, and the grid runs from very simple trees to fully grown ones. A separate depth-3 tree with the tuned leaf size was fit only so the tree could be shown and read. |
+|                    | `min_samples_leaf`: 10, 20, 40, 80, 150 |                                                           |                                                                                                                                                                                                         |
++--------------------+-----------------------------------------+-----------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+### Random Forest 
+
+A random forest averages many decision trees. Each tree is grown on a *bootstrap* sample of data, which means that its units are drawn at random with replacement, and at each split it considers only a random sample of features. Averaging over the trees reduces the variance of a single tree while keeping its ability to capture nonlinear patterns. The share of features considered at each split and the minimum leaf size are tuned.
+
+$$
+\hat{y}(\mathbf{x}) = \frac{1}{B} \sum_{b=1}^{B} T_b(\mathbf{x})
+$$
+
+Here, $B$ is the number of trees, and $T_b$ is the $b$-th tree fit to its own bootstrapped sample.
+
++--------------------------------------+---------------------------------+---------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                      |                                 |                                             |                                                                                                                                                                                                                                                                                                                                                                                                          |
++======================================+=================================+=============================================+==========================================================================================================================================================================================================================================================================================================================================================================================================+
+| **Fixed settings**                   | **Tuned settings**              | **Most common choice across folds**         | **Justification**                                                                                                                                                                                                                                                                                                                                                                                        |
++--------------------------------------+---------------------------------+---------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `n_estimators=200`, `random_state=0` | `max_features`: 0.33, 0.6, 1.0\ | `max_features=1.0`, leaf 2 (19 of 30 folds) | Averaging many trees reduces the variance of a single tree. `max_features` controls how different the trees are from each other. The leaf grid was extended below 5 because 5 was always chosen in an earlier run. Two versions were run: one with only state-centered features, and one that also includes the raw Hispanic share, to test whether Hispanic counties shifted regardless of their state. |
+|                                      | `min_samples_leaf`: 2, 3, 5, 10 |                                             |                                                                                                                                                                                                                                                                                                                                                                                                          |
++--------------------------------------+---------------------------------+---------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+### Gradient Boosted Trees 
+
+Gradient boosting builds trees one after the other, with each new small tree (often called a "stump") fit to the errors the trees before it still make. Each tree's contribution is scaled by a learning rate $\eta$, so the model improves in small, controlled steps. This project uses `scikit-learn`'s histogram-based version (`HistGradientBoostingRegressior`), which groups each feature's values into bins to find splits faster. The number of trees, the tree size, and the minimum leaf size are tuned.
+
+$$
+F_0(\mathbf{x}) = \bar{y},F_m(\mathbf{x}) = F_{m-1}(\mathbf{x}) + \eta \, h_m(\mathbf{x}), \quad m = 1, \dots, M
+$$\
+Each tree $h_m$ is fit to the current residuals, which are the negative gradient of the squared-error loss: \
+$$ r_{i}^{(m)} = y_i - F_{m-1}(\mathbf{x}_i) $$
+
+The final prediction is $\hat{y}(\mathbf{x}) = F_M(\mathbf{x})$, where $M$ is the number of trees (`max_iter`) and $\eta$ is the learning rate.
+
++----------------------------------------------------------------+-----------------------------------------+-----------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                                                |                                         |                                               |                                                                                                                                                                                                                                                                                                                                                                                                |
++================================================================+=========================================+===============================================+================================================================================================================================================================================================================================================================================================================================================================================================+
+| **Fixed settings**                                             | **Tuned settings**                      | **Most common choice across folds**           | **Justification**                                                                                                                                                                                                                                                                                                                                                                              |
++----------------------------------------------------------------+-----------------------------------------+-----------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| `learning_rate=0.05`, `early_stopping=False`, `random_state=0` | `max_iter` (number of trees): 150, 400\ | 150 trees, 16 leaves, leaf 5 (22 of 30 folds) | Boosting fits small trees in sequence, each correcting the errors of the ones before it. A low learning rate with a set number of trees trades speed for stability. Turning off early stopping means the number of trees is chosen by the grouped CV, not by a random internal split that could mix states. Four leaves is about depth 2. The same two versions as the random forest were run. |
+|                                                                | `max_leaf_nodes`: 4, 8, 16\             |                                               |                                                                                                                                                                                                                                                                                                                                                                                                |
+|                                                                | `min_samples_leaf`: 2, 5, 20            |                                               |                                                                                                                                                                                                                                                                                                                                                                                                |
++----------------------------------------------------------------+-----------------------------------------+-----------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+# 3. Results
+
+### Correlation Matrix 
+
+## Model Results 
+
+| Model                                  | MAE       | RMSE      |
+|----------------------------------------|-----------|-----------|
+| Baseline (state average)               | 3.545     | 5.100     |
+| OLS                                    | 2.702     | 3.646     |
+| OLS (without prior shift & religion)   | 2.775     | 3.774     |
+| Lasso                                  | 2.705     | 3.654     |
+| Ridge                                  | 2.699     | 3.648     |
+| Decision tree                          | 3.095     | 4.314     |
+| Random forest                          | 2.717     | 3.747     |
+| Random forest + raw Hispanic share     | **2.665** | 3.677     |
+| Gradient boosting                      | 2.685     | **3.641** |
+| Gradient boosting + raw Hispanic share | 2.677     | 3.663     |
+
+### Maps
+
+# 4. Discussion
