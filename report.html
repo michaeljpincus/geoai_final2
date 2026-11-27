@@ -125,6 +125,7 @@ window.Quarto = {
 
 <section id="introducton" class="level1">
 <h1>1. Introducton</h1>
+<p>Include map of shift</p>
 </section>
 <section id="methods" class="level1">
 <h1>2. Methods</h1>
@@ -418,14 +419,26 @@ window.Quarto = {
 </tbody>
 </table>
 </section>
+<section id="predictors" class="level3">
+<h3 class="anchored" data-anchor-id="predictors">Predictors</h3>
+<p>Include list of predictors and a correlation matrix here</p>
+</section>
 <section id="model-evaluation" class="level3">
 <h3 class="anchored" data-anchor-id="model-evaluation">Model Evaluation</h3>
 <p>Two criteria were used to evaluate models: mean absolute error (MAE) and root mean squared error (RMSE).</p>
-<section id="mean-absolute-error" class="level4">
-<h4 class="anchored" data-anchor-id="mean-absolute-error">Mean absolute Error</h4>
+<section id="mean-absolute-error-mae" class="level4">
+<h4 class="anchored" data-anchor-id="mean-absolute-error-mae">Mean absolute error (MAE)</h4>
+<p><span class="math display">\[
+\text{MAE} = \frac{1}{n}\sum_{i=1}^{n} \left| y_i - \hat{y}_i \right|
+\]</span></p>
+<p>MAE is the average size of the model’s errors, ignoring whether it guessed too high or too low. It’s in the same units as the target, so it is relatively easy to read. For example, if a county’s MAE is 4.2, it means that predictions for vote swing are about 4.2 points on average. Every error counts in proportion to its size, so a few large misses don’t affect MAE substantially.</p>
 </section>
-<section id="root-mean-squared-error" class="level4">
-<h4 class="anchored" data-anchor-id="root-mean-squared-error">Root mean squared error</h4>
+<section id="root-mean-squared-error-rmse" class="level4">
+<h4 class="anchored" data-anchor-id="root-mean-squared-error-rmse">Root mean squared error (RMSE)</h4>
+<p><span class="math display">\[
+\text{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{n} \left( y_i - \hat{y}_i \right)^2}
+\]</span></p>
+<p>RMSE squares each error before averaging and then takes its square root, so it’s also in the units of the target like MAE. BEcause of sqaring, large errors count much more than small ones, which makes RMSE sensitive to outliers. For this project, this means that RMSE penalizes a model that badly misses a few unusual counties more than MAE would. RMSE is always at least as large as MAE. A big gap between the two means that a small number of large errors constitute the total.</p>
 <p>The models I ran include the following:</p>
 </section>
 </section>
@@ -617,12 +630,14 @@ Each tree <span class="math inline">\(h_m\)</span> is fit to the current residua
 </section>
 <section id="results" class="level1">
 <h1>3. Results</h1>
-<section id="correlation-matrix" class="level3">
-<h3 class="anchored" data-anchor-id="correlation-matrix">Correlation Matrix</h3>
-</section>
-<section id="model-results" class="level2">
-<h2 class="anchored" data-anchor-id="model-results">Model Results</h2>
+<section id="overall-performance" class="level2">
+<h2 class="anchored" data-anchor-id="overall-performance">Overall performance</h2>
 <table class="caption-top table">
+<colgroup>
+<col style="width: 41%">
+<col style="width: 28%">
+<col style="width: 28%">
+</colgroup>
 <thead>
 <tr class="header">
 <th>Model</th>
@@ -683,9 +698,14 @@ Each tree <span class="math inline">\(h_m\)</span> is fit to the current residua
 </tr>
 </tbody>
 </table>
-<section id="maps" class="level3">
-<h3 class="anchored" data-anchor-id="maps">Maps</h3>
 </section>
+<section id="drivers-of-predictions" class="level2">
+<h2 class="anchored" data-anchor-id="drivers-of-predictions">Drivers of predictions</h2>
+<p>Table of coefficients, image of decision tree</p>
+</section>
+<section id="where-models-fail" class="level2">
+<h2 class="anchored" data-anchor-id="where-models-fail">Where models fail</h2>
+<p>Map of residuals, map of texas</p>
 </section>
 </section>
 <section id="discussion" class="level1">

@@ -24,6 +24,8 @@ format:
 
 # 1. Introducton
 
+Include map of shift
+
 # 2. Methods
 
 ## 2.1 Data Collection
@@ -176,13 +178,29 @@ All models in my project shared the following setup:
 | Tuning metric | Mean absolute error | It's in the same units as the target (points), and a few extreme counties, like those in South Texas, pull on it less than on RMSE. |
 | Baseline | Predict 0, which is the state average | This is the benchmark every model has to beat (MAE 3.545). |
 
+### Predictors 
+
+Include list of predictors and a correlation matrix here
+
 ### Model Evaluation
 
 Two criteria were used to evaluate models: mean absolute error (MAE) and root mean squared error (RMSE).
 
-#### Mean absolute Error
+#### Mean absolute error (MAE)
 
-#### Root mean squared error 
+$$
+\text{MAE} = \frac{1}{n}\sum_{i=1}^{n} \left| y_i - \hat{y}_i \right|
+$$
+
+MAE is the average size of the model's errors, ignoring whether it guessed too high or too low. It's in the same units as the target, so it is relatively easy to read. For example, if a county's MAE is 4.2, it means that predictions for vote swing are about 4.2 points on average. Every error counts in proportion to its size, so a few large misses don't affect MAE substantially.
+
+#### Root mean squared error (RMSE)
+
+$$
+\text{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{n} \left( y_i - \hat{y}_i \right)^2}
+$$
+
+RMSE squares each error before averaging and then takes its square root, so it's also in the units of the target like MAE. BEcause of sqaring, large errors count much more than small ones, which makes RMSE sensitive to outliers. For this project, this means that RMSE penalizes a model that badly misses a few unusual counties more than MAE would. RMSE is always at least as large as MAE. A big gap between the two means that a small number of large errors constitute the total.
 
 The models I ran include the following:
 
@@ -296,23 +314,38 @@ The final prediction is $\hat{y}(\mathbf{x}) = F_M(\mathbf{x})$, where $M$ is th
 
 # 3. Results
 
-### Correlation Matrix 
+## Overall performance 
 
-## Model Results 
++----------------------------------------+----------------------------+----------------------------+
+| Model                                  | MAE                        | RMSE                       |
++========================================+============================+============================+
+| Baseline (state average)               | 3.545                      | 5.100                      |
++----------------------------------------+----------------------------+----------------------------+
+| OLS                                    | 2.702                      | 3.646                      |
++----------------------------------------+----------------------------+----------------------------+
+| OLS (without prior shift & religion)   | 2.775                      | 3.774                      |
++----------------------------------------+----------------------------+----------------------------+
+| Lasso                                  | 2.705                      | 3.654                      |
++----------------------------------------+----------------------------+----------------------------+
+| Ridge                                  | 2.699                      | 3.648                      |
++----------------------------------------+----------------------------+----------------------------+
+| Decision tree                          | 3.095                      | 4.314                      |
++----------------------------------------+----------------------------+----------------------------+
+| Random forest                          | 2.717                      | 3.747                      |
++----------------------------------------+----------------------------+----------------------------+
+| Random forest + raw Hispanic share     | **2.665**                  | 3.677                      |
++----------------------------------------+----------------------------+----------------------------+
+| Gradient boosting                      | 2.685                      | **3.641**                  |
++----------------------------------------+----------------------------+----------------------------+
+| Gradient boosting + raw Hispanic share | 2.677                      | 3.663                      |
++----------------------------------------+----------------------------+----------------------------+
 
-| Model                                  | MAE       | RMSE      |
-|----------------------------------------|-----------|-----------|
-| Baseline (state average)               | 3.545     | 5.100     |
-| OLS                                    | 2.702     | 3.646     |
-| OLS (without prior shift & religion)   | 2.775     | 3.774     |
-| Lasso                                  | 2.705     | 3.654     |
-| Ridge                                  | 2.699     | 3.648     |
-| Decision tree                          | 3.095     | 4.314     |
-| Random forest                          | 2.717     | 3.747     |
-| Random forest + raw Hispanic share     | **2.665** | 3.677     |
-| Gradient boosting                      | 2.685     | **3.641** |
-| Gradient boosting + raw Hispanic share | 2.677     | 3.663     |
+## Drivers of predictions
 
-### Maps
+Table of coefficients, image of decision tree
+
+## Where models fail 
+
+Map of residuals, map of texas
 
 # 4. Discussion
