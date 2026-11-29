@@ -143,7 +143,7 @@ I attempted to capture affordability through creating several features built fro
 
 The only feature that could cover Alaska is `pct_renters_cost_burdened`, as its state house districts were finalized in 2022. The Bureau of Labor Statistics furthermore only reports Alaskan data at the borough level, not at the house district level.
 
-### Reliability of census estimates 
+### Reliability of census estimates
 
 In the final step of data wrangling before building my models, I calculated the reliability of each feature taken from an ACS 5YE table. I measured reliability as the share of a feature's variation across units that is real, not sampling error.
 
@@ -161,30 +161,81 @@ Based on this criteria, the following features did not meet my reliability thres
 
 ## 2.2 Modeling
 
-### Setup 
+### Setup
 
 All models in my project shared the following setup:
 
-| Setting | Value | Justification |
-|----|----|----|
-| Target | `relative_shift`: each unit's shift minus its state's average shift | Every county in a state had the same Senate candidates, so taking out the state average removes candidate effects. It's equivalent to adding state fixed effects. |
-| Feature centering | Every feature is expressed relative to its state's average | This matches the target, so the models learn how counties differ *within* a state. |
-| Prediction centering | Predictions are re-centered within each state | Centered features don't guarantee centered predictions in the tree models, and this puts every model's predictions on the same scale as the target. |
-| Excluded states | MT, ID, NE, SD | These races had no Democratic nominee, so they aren't comparable. |
-| Dropped units | 42 units: Alaska's 40 districts, plus 1 county each in TX and NM | Alaska's 2020–2024 presidential margins were calculated under different district boundaries. The TX and NM counties were missing ACS values. |
-| Final sample | 2,181 units in 30 states | Every model is evaluated on the same units, so the comparisons are fair. |
-| Outer validation | Leave-one-state-out (30 folds) | Each state is predicted by a model that never saw it. That tests whether patterns carry across states, and it stops neighboring counties in the same state from leaking information into the test set. |
-| Inner tuning | `GridSearchCV` with `GroupKFold(5)`, grouped by state, inside each outer fold | Tuning is split by state too, so the hyperparameters are chosen without ever seeing the held-out state. |
-| Tuning metric | Mean absolute error | It's in the same units as the target (points), and a few extreme counties, like those in South Texas, pull on it less than on RMSE. |
-| Baseline | Predict 0, which is the state average | This is the benchmark every model has to beat (MAE 3.545). |
++----------------------+-------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Setting              | Value                                                                         | Justification                                                                                                                                                                                          |
++======================+===============================================================================+========================================================================================================================================================================================================+
+| Target               | `relative_shift`: each unit's shift minus its state's average shift           | Every county in a state had the same Senate candidates, so taking out the state average removes candidate effects. It's equivalent to adding state fixed effects.                                      |
++----------------------+-------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Feature centering    | Every feature is expressed relative to its state's average                    | This matches the target, so the models learn how counties differ *within* a state.                                                                                                                     |
++----------------------+-------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Prediction centering | Predictions are re-centered within each state                                 | Centered features don't guarantee centered predictions in the tree models, and this puts every model's predictions on the same scale as the target.                                                    |
++----------------------+-------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Excluded states      | MT, ID, NE, SD                                                                | These races had no Democratic nominee, so they aren't comparable.                                                                                                                                      |
++----------------------+-------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Dropped units        | 42 units: Alaska's 40 districts, plus 1 county each in TX and NM              | Alaska's 2020–2024 presidential margins were calculated under different district boundaries. The TX and NM counties were missing ACS values.                                                           |
++----------------------+-------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Final sample         | 2,181 units in 30 states                                                      | Every model is evaluated on the same units, so the comparisons are fair.                                                                                                                               |
++----------------------+-------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Outer validation     | Leave-one-state-out (30 folds)                                                | Each state is predicted by a model that never saw it. That tests whether patterns carry across states, and it stops neighboring counties in the same state from leaking information into the test set. |
++----------------------+-------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Inner tuning         | `GridSearchCV` with `GroupKFold(5)`, grouped by state, inside each outer fold | Tuning is split by state too, so the hyperparameters are chosen without ever seeing the held-out state.                                                                                                |
++----------------------+-------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Tuning metric        | Mean absolute error                                                           | It's in the same units as the target (points), and a few extreme counties, like those in South Texas, pull on it less than on RMSE.                                                                    |
++----------------------+-------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Baseline             | Predict 0, which is the state average                                         | This is the benchmark every model has to beat (MAE 3.545).                                                                                                                                             |
++----------------------+-------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 
-### Predictors 
+### Predictors
 
-Include list of predictors and a correlation matrix here
+All models included the following predictors:
+
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| Feature                | Description                                                                                                     | Source                                                           | Units / transformation |
++========================+=================================================================================================================+==================================================================+========================+
+| `pct_hispanic`         | Share of the population that is Hispanic or Latino (of any race)                                                | ACS 2020–2024 5-year, table B03002                               | Proportion (0–1)       |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| `log_pop_density`      | Population per square mile of land area                                                                         | ACS 2020–2024 5-year (B01003); Census Gazetteer land area        | log(1 + density)       |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| `pct_black_nh`         | Share of the population that is Black or African American alone, not Hispanic                                   | ACS 2020–2024 5-year, B03002                                     | Proportion (0–1)       |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| `median_age`           | Median age of residents                                                                                         | ACS 2020–2024 5-year, B01002                                     | Years                  |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| `pres_shift_2020_2024` | Change in the Republican-minus-Democratic presidential margin from 2020 to 2024 (positive = toward Republicans) | MIT Election Data + Science Lab county presidential returns      | Percentage points      |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| `log_dist_to_mexico`   | Distance from the county's nearest edge to the US–Mexico border                                                 | Computed from county boundaries and a US–Mexico border line file | log(1 + kilometers)    |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| `log_EVANRATE_2020`    | Evangelical Protestant adherents per 1,000 residents; blank values (no congregations reported) set to 0         | 2020 U.S. Religion Census (via ARDA)                             | log(1 + rate)          |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| `pct_bachelors_plus`   | Share of adults 25 and older with a bachelor's degree or higher                                                 | ACS 2020–2024 5-year, B15003                                     | Proportion (0–1)       |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| `median_hh_income`     | Median household income                                                                                         | ACS 2020–2024 5-year, B19013                                     | 2024 dollars           |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| `log_CATHRATE_2020`    | Catholic adherents per 1,000 residents; blank values (no congregations reported) set to 0                       | 2020 U.S. Religion Census (via ARDA)                             | log(1 + rate)          |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| `mean_commute_min`     | Average one-way travel time to work, among workers who don't work from home                                     | ACS 2020–2024 5-year, B08013 and B08301                          | Minutes                |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| `pct_drive_alone`      | Share of workers 16 and older who drive alone to work                                                           | ACS 2020–2024 5-year, B08301                                     | Proportion (0–1)       |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| `pct_no_vehicle`       | Share of occupied households with no vehicle available                                                          | ACS 2020–2024 5-year, B25044                                     | Proportion (0–1)       |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+| `has_datacenter`       | Whether the county contains at least one data center                                                            | Data center point locations, joined to county boundaries         | Binary (1 = yes)       |
++------------------------+-----------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------+------------------------+
+
+Because all features were centered within each state, the random forest and gradient boosting models were also run with the uncentered (absolute) Hispanic population share `pct_hispanic_raw`, to test whether heavily Hispanic counties shifted similarly regardless of their state's overall composition, information the state-centered version alone cannot capture.
+
+The absolute Hispanic share was tested only in the tree-based models because, in a linear model with state-centered features and target, it differs from the centered share only by a state-level constant and therefore adds no information, whereas tree models can split on absolute thresholds.
+
+### Correlation matrix among features (state centered)
+
+![Each feature is measured relative to its state average. Bold: \$\|r\| \\ge 0.6\$](feature_correlations.png)
 
 ### Model Evaluation
 
-Two criteria were used to evaluate models: mean absolute error (MAE) and root mean squared error (RMSE).
+A few criteria were used to evaluate models: mean absolute error (MAE) and root mean squared error (RMSE).
 
 #### Mean absolute error (MAE)
 
@@ -202,6 +253,12 @@ $$
 
 RMSE squares each error before averaging and then takes its square root, so it's also in the units of the target like MAE. BEcause of sqaring, large errors count much more than small ones, which makes RMSE sensitive to outliers. For this project, this means that RMSE penalizes a model that badly misses a few unusual counties more than MAE would. RMSE is always at least as large as MAE. A big gap between the two means that a small number of large errors constitute the total.
 
+#### Local Moran's $I$
+
+$$
+I_i=\frac
+$$For my OLS residual cluster map, I applied the Local Moran's $I$ statistic to the model's residuals. Local M
+
 The models I ran include the following:
 
 ### Ordinary Least Squares
@@ -215,10 +272,13 @@ $$
 \end{aligned}
 $$
 
-|  |  |
-|----|----|
-| **Fixed settings** | **Justification** |
++---------------------------------------------+---------------------------------------------------------------------------------------------------------------------------+
+|                                             |                                                                                                                           |
++=============================================+===========================================================================================================================+
+| **Fixed settings**                          | **Justification**                                                                                                         |
++---------------------------------------------+---------------------------------------------------------------------------------------------------------------------------+
 | Features standardized with `StandardScaler` | It's the simplest interpretable benchmark. Standardizing puts the coefficients in points per 1 SD, so I can compare them. |
++---------------------------------------------+---------------------------------------------------------------------------------------------------------------------------+
 
 ### Lasso Regression
 
@@ -228,10 +288,13 @@ $$
 \hat{\boldsymbol{\beta}} = \arg\min_{\boldsymbol{\beta}} \; \sum_{i=1}^{n} \left( y_i - \beta_0 - \mathbf{x}_i^\top \boldsymbol{\beta} \right)^2 + \alpha \sum_{j=1}^{p} \beta_j^2
 $$
 
-|  |  |  |  |
-|----|----|----|----|
-| **Fixed settings** | **Tuned settings** | **Most common choice across folds** | **Justification** |
++---------------------------------+----------------------------------------------------------------------+---------------------------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                 |                                                                      |                                                                     |                                                                                                                                                                                                     |
++=================================+======================================================================+=====================================================================+=====================================================================================================================================================================================================+
+| **Fixed settings**              | **Tuned settings**                                                   | **Most common choice across folds**                                 | **Justification**                                                                                                                                                                                   |
++---------------------------------+----------------------------------------------------------------------+---------------------------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 | Standardized; `max_iter=50,000` | `alpha`: 30 values from 0.001 to ≈3.16, evenly spaced on a log scale | $\alpha$ = 0.001 (20 of 30 folds); α = 0.007 when fit on all states | The L1 penalty can drop weak features to 0, which tests which ones matter. The high `max_iter` lets it converge at small α. Standardizing is required so the penalty treats every feature the same. |
++---------------------------------+----------------------------------------------------------------------+---------------------------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 
 ### Ridge Regression
 
@@ -241,10 +304,13 @@ $$
 \hat{\boldsymbol{\beta}} = \arg\min_{\boldsymbol{\beta}} \; \sum_{i=1}^{n} \left( y_i - \beta_0 - \mathbf{x}_i^\top \boldsymbol{\beta} \right)^2 + \alpha \sum_{j=1}^{p} \beta_j^2
 $$
 
-|  |  |  |  |
-|----|----|----|----|
-| **Fixed settings** | **Tuned settings** | **Most common choice across folds** | **Justification** |
-| Standardized | `alpha`: 30 values from 0.01 to 10,000, evenly spaced on a log scale | $\alpha$ ≈ 53.0 (23 of 30 folds, and also on all states) | The L2 penalty shrinks correlated features, like Hispanic share and the prior shift ($r$ = 0.44), without dropping them. That stabilizes the coefficients. |
++--------------------+----------------------------------------------------------------------+----------------------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                    |                                                                      |                                                          |                                                                                                                                                            |
++====================+======================================================================+==========================================================+============================================================================================================================================================+
+| **Fixed settings** | **Tuned settings**                                                   | **Most common choice across folds**                      | **Justification**                                                                                                                                          |
++--------------------+----------------------------------------------------------------------+----------------------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Standardized       | `alpha`: 30 values from 0.01 to 10,000, evenly spaced on a log scale | $\alpha$ ≈ 53.0 (23 of 30 folds, and also on all states) | The L2 penalty shrinks correlated features, like Hispanic share and the prior shift ($r$ = 0.44), without dropping them. That stabilizes the coefficients. |
++--------------------+----------------------------------------------------------------------+----------------------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------+
 
 ### Decision Tree
 
@@ -271,7 +337,7 @@ Here, $R_m$ is the region covered by leaf $m$, and $1(\cdot)$ equals 1 when $\ma
 |                    | `min_samples_leaf`: 10, 20, 40, 80, 150 |                                                           |                                                                                                                                                                                                         |
 +--------------------+-----------------------------------------+-----------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 
-### Random Forest 
+### Random Forest
 
 A random forest averages many decision trees. Each tree is grown on a *bootstrap* sample of data, which means that its units are drawn at random with replacement, and at each split it considers only a random sample of features. Averaging over the trees reduces the variance of a single tree while keeping its ability to capture nonlinear patterns. The share of features considered at each split and the minimum leaf size are tuned.
 
@@ -290,14 +356,14 @@ Here, $B$ is the number of trees, and $T_b$ is the $b$-th tree fit to its own bo
 |                                      | `min_samples_leaf`: 2, 3, 5, 10 |                                             |                                                                                                                                                                                                                                                                                                                                                                                                          |
 +--------------------------------------+---------------------------------+---------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 
-### Gradient Boosted Trees 
+### Gradient Boosted Trees
 
 Gradient boosting builds trees one after the other, with each new small tree (often called a "stump") fit to the errors the trees before it still make. Each tree's contribution is scaled by a learning rate $\eta$, so the model improves in small, controlled steps. This project uses `scikit-learn`'s histogram-based version (`HistGradientBoostingRegressior`), which groups each feature's values into bins to find splits faster. The number of trees, the tree size, and the minimum leaf size are tuned.
 
 $$
 F_0(\mathbf{x}) = \bar{y},F_m(\mathbf{x}) = F_{m-1}(\mathbf{x}) + \eta \, h_m(\mathbf{x}), \quad m = 1, \dots, M
 $$\
-Each tree $h_m$ is fit to the current residuals, which are the negative gradient of the squared-error loss: \
+Each tree $h_m$ is fit to the current residuals, which are the negative gradient of the squared-error loss:\
 $$ r_{i}^{(m)} = y_i - F_{m-1}(\mathbf{x}_i) $$
 
 The final prediction is $\hat{y}(\mathbf{x}) = F_M(\mathbf{x})$, where $M$ is the number of trees (`max_iter`) and $\eta$ is the learning rate.
@@ -314,38 +380,82 @@ The final prediction is $\hat{y}(\mathbf{x}) = F_M(\mathbf{x})$, where $M$ is th
 
 # 3. Results
 
-## Overall performance 
+## Overall performance
 
-+----------------------------------------+----------------------------+----------------------------+
-| Model                                  | MAE                        | RMSE                       |
-+========================================+============================+============================+
-| Baseline (state average)               | 3.545                      | 5.100                      |
-+----------------------------------------+----------------------------+----------------------------+
-| OLS                                    | 2.702                      | 3.646                      |
-+----------------------------------------+----------------------------+----------------------------+
-| OLS (without prior shift & religion)   | 2.775                      | 3.774                      |
-+----------------------------------------+----------------------------+----------------------------+
-| Lasso                                  | 2.705                      | 3.654                      |
-+----------------------------------------+----------------------------+----------------------------+
-| Ridge                                  | 2.699                      | 3.648                      |
-+----------------------------------------+----------------------------+----------------------------+
-| Decision tree                          | 3.095                      | 4.314                      |
-+----------------------------------------+----------------------------+----------------------------+
-| Random forest                          | 2.717                      | 3.747                      |
-+----------------------------------------+----------------------------+----------------------------+
-| Random forest + raw Hispanic share     | **2.665**                  | 3.677                      |
-+----------------------------------------+----------------------------+----------------------------+
-| Gradient boosting                      | 2.685                      | **3.641**                  |
-+----------------------------------------+----------------------------+----------------------------+
-| Gradient boosting + raw Hispanic share | 2.677                      | 3.663                      |
-+----------------------------------------+----------------------------+----------------------------+
++----------------------------------------+----------------+----------------+
+| Model                                  | MAE            | RMSE           |
++========================================+================+================+
+| Baseline (state average)               | 3.545          | 5.100          |
++----------------------------------------+----------------+----------------+
+| OLS                                    | 2.702          | 3.646          |
++----------------------------------------+----------------+----------------+
+| OLS (without prior shift & religion)   | 2.775          | 3.774          |
++----------------------------------------+----------------+----------------+
+| Lasso                                  | 2.705          | 3.654          |
++----------------------------------------+----------------+----------------+
+| Ridge                                  | 2.699          | 3.648          |
++----------------------------------------+----------------+----------------+
+| Decision tree                          | 3.095          | 4.314          |
++----------------------------------------+----------------+----------------+
+| Random forest                          | 2.717          | 3.747          |
++----------------------------------------+----------------+----------------+
+| Random forest + raw Hispanic share     | **2.665**      | 3.677          |
++----------------------------------------+----------------+----------------+
+| Gradient boosting                      | 2.685          | **3.641**      |
++----------------------------------------+----------------+----------------+
+| Gradient boosting + raw Hispanic share | 2.677          | 3.663          |
++----------------------------------------+----------------+----------------+
 
 ## Drivers of predictions
 
-Table of coefficients, image of decision tree
+For two of the best-performing models, the same features rank in the top five:
 
-## Where models fail 
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| Feature                    | OLS coefficient (pts per 1 SD) | OLS rank  | Gradient Boosting importance (MAE increase, pts) | Gradient Boosting rank |
++============================+================================+===========+==================================================+========================+
+| **`pct_hispanic`**         | **−1.93**                      | **1**     | **0.445**                                        | **1**                  |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| **`log_pop_density`**      | **−1.47**                      | **2**     | **0.268**                                        | **3**                  |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| **`pct_black_nh`**         | **1.09**                       | **3**     | **0.178**                                        | **4**                  |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| **`median_age`**           | **1.05**                       | **4**     | **0.377**                                        | **2**                  |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| **`pres_shift_2020_2024`** | **−0.72**                      | **5**     | **0.141**                                        | **5**                  |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| `log_dist_to_mexico`       | 0.61                           | 6         | 0.001                                            | 12                     |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| `log_EVANRATE_2020`        | 0.58                           | 7         | 0.043                                            | 6                      |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| `pct_bachelors_plus`       | 0.55                           | 8         | 0.035                                            | 7                      |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| `median_hh_income`         | 0.41                           | 9         | 0.010                                            | 8                      |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| `log_CATHRATE_2020`        | 0.33                           | 10        | −0.014                                           | 14                     |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| `mean_commute_min`         | −0.22                          | 11        | 0.004                                            | 10                     |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| `pct_drive_alone`          | −0.13                          | 12        | 0.000                                            | 13                     |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| `pct_no_vehicle`           | 0.08                           | 13        | 0.003                                            | 11                     |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
+| `has_datacenter`           | 0.01                           | 14        | 0.006                                            | 9                      |
++----------------------------+--------------------------------+-----------+--------------------------------------------------+------------------------+
 
-Map of residuals, map of texas
+*OLS coefficients come from the model fit on all states. OLS ranks are by the absolute value of the coefficient. GB importance is the rise in out-of-state MAE when a feature is shuffled, averaged across the leave-one-state-out folds. Negative coefficients mean a stronger shift toward Democrats than the state average.*
+
+### Decision Tree
+
+![Every split compares a county to its own state average. Leaves show the predicted relative shift in points: blue = shifted more towards Democrats than its state; red = shifted more towards Republicans than its state; n = counties in each leaf](decision_tree.png)
+
+## Where models fail
+
+### OLS Residual Cluster Map
+
+![](lisa_residuals_ols.png){width="942"}
+
+### How well models predicted states they never saw
+
+![](state_error_maps.png)
 
 # 4. Discussion

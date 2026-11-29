@@ -10,7 +10,12 @@ counties.geojson
 tl_2024_us_internationalboundary/
 *.csv
 *.env
-*.png
 ne_50m_admin_0_boundary_lines_land/
 *.xlsx
 *.txt
+AK_Election_Precincts_2023Final/
+ne_50m_admin_0_countries_lakes (2)/
+ne_50m_land (1)/
+tl_2026_us_county/
+*.shp
+*.svg

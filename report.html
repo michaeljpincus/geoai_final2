@@ -354,9 +354,9 @@ window.Quarto = {
 <p>All models in my project shared the following setup:</p>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 33%">
-<col style="width: 33%">
-<col style="width: 33%">
+<col style="width: 7%">
+<col style="width: 26%">
+<col style="width: 65%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -421,11 +421,124 @@ window.Quarto = {
 </section>
 <section id="predictors" class="level3">
 <h3 class="anchored" data-anchor-id="predictors">Predictors</h3>
-<p>Include list of predictors and a correlation matrix here</p>
+<p>All models included the following predictors:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Feature</th>
+<th>Description</th>
+<th>Source</th>
+<th>Units / transformation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>pct_hispanic</code></td>
+<td>Share of the population that is Hispanic or Latino (of any race)</td>
+<td>ACS 2020–2024 5-year, table B03002</td>
+<td>Proportion (0–1)</td>
+</tr>
+<tr class="even">
+<td><code>log_pop_density</code></td>
+<td>Population per square mile of land area</td>
+<td>ACS 2020–2024 5-year (B01003); Census Gazetteer land area</td>
+<td>log(1 + density)</td>
+</tr>
+<tr class="odd">
+<td><code>pct_black_nh</code></td>
+<td>Share of the population that is Black or African American alone, not Hispanic</td>
+<td>ACS 2020–2024 5-year, B03002</td>
+<td>Proportion (0–1)</td>
+</tr>
+<tr class="even">
+<td><code>median_age</code></td>
+<td>Median age of residents</td>
+<td>ACS 2020–2024 5-year, B01002</td>
+<td>Years</td>
+</tr>
+<tr class="odd">
+<td><code>pres_shift_2020_2024</code></td>
+<td>Change in the Republican-minus-Democratic presidential margin from 2020 to 2024 (positive = toward Republicans)</td>
+<td>MIT Election Data + Science Lab county presidential returns</td>
+<td>Percentage points</td>
+</tr>
+<tr class="even">
+<td><code>log_dist_to_mexico</code></td>
+<td>Distance from the county’s nearest edge to the US–Mexico border</td>
+<td>Computed from county boundaries and a US–Mexico border line file</td>
+<td>log(1 + kilometers)</td>
+</tr>
+<tr class="odd">
+<td><code>log_EVANRATE_2020</code></td>
+<td>Evangelical Protestant adherents per 1,000 residents; blank values (no congregations reported) set to 0</td>
+<td>2020 U.S. Religion Census (via ARDA)</td>
+<td>log(1 + rate)</td>
+</tr>
+<tr class="even">
+<td><code>pct_bachelors_plus</code></td>
+<td>Share of adults 25 and older with a bachelor’s degree or higher</td>
+<td>ACS 2020–2024 5-year, B15003</td>
+<td>Proportion (0–1)</td>
+</tr>
+<tr class="odd">
+<td><code>median_hh_income</code></td>
+<td>Median household income</td>
+<td>ACS 2020–2024 5-year, B19013</td>
+<td>2024 dollars</td>
+</tr>
+<tr class="even">
+<td><code>log_CATHRATE_2020</code></td>
+<td>Catholic adherents per 1,000 residents; blank values (no congregations reported) set to 0</td>
+<td>2020 U.S. Religion Census (via ARDA)</td>
+<td>log(1 + rate)</td>
+</tr>
+<tr class="odd">
+<td><code>mean_commute_min</code></td>
+<td>Average one-way travel time to work, among workers who don’t work from home</td>
+<td>ACS 2020–2024 5-year, B08013 and B08301</td>
+<td>Minutes</td>
+</tr>
+<tr class="even">
+<td><code>pct_drive_alone</code></td>
+<td>Share of workers 16 and older who drive alone to work</td>
+<td>ACS 2020–2024 5-year, B08301</td>
+<td>Proportion (0–1)</td>
+</tr>
+<tr class="odd">
+<td><code>pct_no_vehicle</code></td>
+<td>Share of occupied households with no vehicle available</td>
+<td>ACS 2020–2024 5-year, B25044</td>
+<td>Proportion (0–1)</td>
+</tr>
+<tr class="even">
+<td><code>has_datacenter</code></td>
+<td>Whether the county contains at least one data center</td>
+<td>Data center point locations, joined to county boundaries</td>
+<td>Binary (1 = yes)</td>
+</tr>
+</tbody>
+</table>
+<p>Because all features were centered within each state, the random forest and gradient boosting models were also run with the uncentered (absolute) Hispanic population share <code>pct_hispanic_raw</code>, to test whether heavily Hispanic counties shifted similarly regardless of their state’s overall composition, information the state-centered version alone cannot capture.</p>
+<p>The absolute Hispanic share was tested only in the tree-based models because, in a linear model with state-centered features and target, it differs from the centered share only by a state-level constant and therefore adds no information, whereas tree models can split on absolute thresholds.</p>
+</section>
+<section id="correlation-matrix-among-features-state-centered" class="level3">
+<h3 class="anchored" data-anchor-id="correlation-matrix-among-features-state-centered">Correlation matrix among features (state centered)</h3>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="feature_correlations.png" class="img-fluid figure-img"></p>
+<figcaption>Each feature is measured relative to its state average. Bold: <span class="math inline">\(|r| \ge 0.6\)</span></figcaption>
+</figure>
+</div>
 </section>
 <section id="model-evaluation" class="level3">
 <h3 class="anchored" data-anchor-id="model-evaluation">Model Evaluation</h3>
-<p>Two criteria were used to evaluate models: mean absolute error (MAE) and root mean squared error (RMSE).</p>
+<p>A few criteria were used to evaluate models: mean absolute error (MAE) and root mean squared error (RMSE).</p>
 <section id="mean-absolute-error-mae" class="level4">
 <h4 class="anchored" data-anchor-id="mean-absolute-error-mae">Mean absolute error (MAE)</h4>
 <p><span class="math display">\[
@@ -439,6 +552,12 @@ window.Quarto = {
 \text{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{n} \left( y_i - \hat{y}_i \right)^2}
 \]</span></p>
 <p>RMSE squares each error before averaging and then takes its square root, so it’s also in the units of the target like MAE. BEcause of sqaring, large errors count much more than small ones, which makes RMSE sensitive to outliers. For this project, this means that RMSE penalizes a model that badly misses a few unusual counties more than MAE would. RMSE is always at least as large as MAE. A big gap between the two means that a small number of large errors constitute the total.</p>
+</section>
+<section id="local-morans-i" class="level4">
+<h4 class="anchored" data-anchor-id="local-morans-i">Local Moran’s <span class="math inline">\(I\)</span></h4>
+<p><span class="math display">\[
+I_i=\frac
+\]</span>For my OLS residual cluster map, I applied the Local Moran’s <span class="math inline">\(I\)</span> statistic to the model’s residuals. Local M</p>
 <p>The models I ran include the following:</p>
 </section>
 </section>
@@ -453,8 +572,8 @@ window.Quarto = {
 \]</span></p>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 50%">
-<col style="width: 50%">
+<col style="width: 27%">
+<col style="width: 72%">
 </colgroup>
 <tbody>
 <tr class="odd">
@@ -476,10 +595,10 @@ window.Quarto = {
 \]</span></p>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
+<col style="width: 9%">
+<col style="width: 18%">
+<col style="width: 18%">
+<col style="width: 52%">
 </colgroup>
 <tbody>
 <tr class="odd">
@@ -505,10 +624,10 @@ window.Quarto = {
 \]</span></p>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
+<col style="width: 6%">
+<col style="width: 22%">
+<col style="width: 19%">
+<col style="width: 50%">
 </colgroup>
 <tbody>
 <tr class="odd">
@@ -634,9 +753,9 @@ Each tree <span class="math inline">\(h_m\)</span> is fit to the current residua
 <h2 class="anchored" data-anchor-id="overall-performance">Overall performance</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 41%">
-<col style="width: 28%">
-<col style="width: 28%">
+<col style="width: 50%">
+<col style="width: 24%">
+<col style="width: 24%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -701,11 +820,146 @@ Each tree <span class="math inline">\(h_m\)</span> is fit to the current residua
 </section>
 <section id="drivers-of-predictions" class="level2">
 <h2 class="anchored" data-anchor-id="drivers-of-predictions">Drivers of predictions</h2>
-<p>Table of coefficients, image of decision tree</p>
+<p>For two of the best-performing models, the same features rank in the top five:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 18%">
+<col style="width: 21%">
+<col style="width: 9%">
+<col style="width: 32%">
+<col style="width: 16%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Feature</th>
+<th>OLS coefficient (pts per 1 SD)</th>
+<th>OLS rank</th>
+<th>Gradient Boosting importance (MAE increase, pts)</th>
+<th>Gradient Boosting rank</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong><code>pct_hispanic</code></strong></td>
+<td><strong>−1.93</strong></td>
+<td><strong>1</strong></td>
+<td><strong>0.445</strong></td>
+<td><strong>1</strong></td>
+</tr>
+<tr class="even">
+<td><strong><code>log_pop_density</code></strong></td>
+<td><strong>−1.47</strong></td>
+<td><strong>2</strong></td>
+<td><strong>0.268</strong></td>
+<td><strong>3</strong></td>
+</tr>
+<tr class="odd">
+<td><strong><code>pct_black_nh</code></strong></td>
+<td><strong>1.09</strong></td>
+<td><strong>3</strong></td>
+<td><strong>0.178</strong></td>
+<td><strong>4</strong></td>
+</tr>
+<tr class="even">
+<td><strong><code>median_age</code></strong></td>
+<td><strong>1.05</strong></td>
+<td><strong>4</strong></td>
+<td><strong>0.377</strong></td>
+<td><strong>2</strong></td>
+</tr>
+<tr class="odd">
+<td><strong><code>pres_shift_2020_2024</code></strong></td>
+<td><strong>−0.72</strong></td>
+<td><strong>5</strong></td>
+<td><strong>0.141</strong></td>
+<td><strong>5</strong></td>
+</tr>
+<tr class="even">
+<td><code>log_dist_to_mexico</code></td>
+<td>0.61</td>
+<td>6</td>
+<td>0.001</td>
+<td>12</td>
+</tr>
+<tr class="odd">
+<td><code>log_EVANRATE_2020</code></td>
+<td>0.58</td>
+<td>7</td>
+<td>0.043</td>
+<td>6</td>
+</tr>
+<tr class="even">
+<td><code>pct_bachelors_plus</code></td>
+<td>0.55</td>
+<td>8</td>
+<td>0.035</td>
+<td>7</td>
+</tr>
+<tr class="odd">
+<td><code>median_hh_income</code></td>
+<td>0.41</td>
+<td>9</td>
+<td>0.010</td>
+<td>8</td>
+</tr>
+<tr class="even">
+<td><code>log_CATHRATE_2020</code></td>
+<td>0.33</td>
+<td>10</td>
+<td>−0.014</td>
+<td>14</td>
+</tr>
+<tr class="odd">
+<td><code>mean_commute_min</code></td>
+<td>−0.22</td>
+<td>11</td>
+<td>0.004</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td><code>pct_drive_alone</code></td>
+<td>−0.13</td>
+<td>12</td>
+<td>0.000</td>
+<td>13</td>
+</tr>
+<tr class="odd">
+<td><code>pct_no_vehicle</code></td>
+<td>0.08</td>
+<td>13</td>
+<td>0.003</td>
+<td>11</td>
+</tr>
+<tr class="even">
+<td><code>has_datacenter</code></td>
+<td>0.01</td>
+<td>14</td>
+<td>0.006</td>
+<td>9</td>
+</tr>
+</tbody>
+</table>
+<p><em>OLS coefficients come from the model fit on all states. OLS ranks are by the absolute value of the coefficient. GB importance is the rise in out-of-state MAE when a feature is shuffled, averaged across the leave-one-state-out folds. Negative coefficients mean a stronger shift toward Democrats than the state average.</em></p>
+<section id="decision-tree-1" class="level3">
+<h3 class="anchored" data-anchor-id="decision-tree-1">Decision Tree</h3>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="decision_tree.png" class="img-fluid figure-img"></p>
+<figcaption>Every split compares a county to its own state average. Leaves show the predicted relative shift in points: blue = shifted more towards Democrats than its state; red = shifted more towards Republicans than its state; n = counties in each leaf</figcaption>
+</figure>
+</div>
+</section>
 </section>
 <section id="where-models-fail" class="level2">
 <h2 class="anchored" data-anchor-id="where-models-fail">Where models fail</h2>
-<p>Map of residuals, map of texas</p>
+<section id="ols-residual-cluster-map" class="level3">
+<h3 class="anchored" data-anchor-id="ols-residual-cluster-map">OLS Residual Cluster Map</h3>
+<p><img src="lisa_residuals_ols.png" class="img-fluid" width="942"></p>
+</section>
+<section id="how-well-models-predicted-states-they-never-saw" class="level3">
+<h3 class="anchored" data-anchor-id="how-well-models-predicted-states-they-never-saw">How well models predicted states they never saw</h3>
+<p><img src="state_error_maps.png" class="img-fluid"></p>
+</section>
 </section>
 </section>
 <section id="discussion" class="level1">
