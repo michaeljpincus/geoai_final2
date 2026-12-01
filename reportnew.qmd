@@ -11,6 +11,10 @@ format:
    toc-depth: 2
    toc-title: "Contents"
    code-fold: true
+   grid:
+     body-width: 1100px     # default is 800px
+     margin-width: 250px    # space for the right-hand TOC
+     sidebar-width: 250px
    include-in-header:
       text: |
         <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,13 +32,25 @@ format:
 
 # 1. Introduction
 
-#### 
+\[INCLUDE SOURCES\]
 
-![Fig. 1: Margin swing from 2024 presidential to 2026 senate election. Negative (blue) counties shifted Democrat, positive (red) counties shifted Republican](county_swing_map.png)
+The 2026 United States midterm elections was dubbed "close to an extinction-level event" for the Republican party by Florida Governor Ron DeSantis. Democratic candidates flipped Senate seats in states previously won by Donald Trump by wide margins including Mississippi, Kansas, and Texas.
+
+Many, including Vice President Vance himself, attributed the dramatic election results to voters' dissatisfaction with the US and Israel's war with Iran, driving up gas prices across the country. Much of what drove voters towards Trump in 2024 has been associated with concerns about inflation and the cost of living under the Biden administration, an issue many have attributed the second Trump administration to worsening.
+
+![Fig. 1: Raw margin swing from 2024 presidential to 2026 senate election. Negative (blue) counties shifted Democrat, positive (red) counties shifted Republican](county_swing_map.png)
+
+This project builds several predictive models of increasing complexity to predict the relative party swing from 2024 to 2026. I chose to predict relative party swing over raw party swing in an effort to keep all counties on an equal playing field within a state: unique state features such as candidate chosen were thus removed from what the model was trying to predict. As a result of this choice, I also centered all other features This means that any feature, such as percent Hispanic or median age, is measured relative to its states' average. For data from the US Census, estimate reliability was assessed before any feature was added to the models.
+
+Models included demographic data from the US Census American Community Survey (ACS), religious data from the 2020 US Religion Census, distance to the southern border, presence of data centers, and fuel dependence indicators from the ACS such as mean commute time and percent of households owning no vehicles.
+
+This project builds six main models in Python's `scikit-learn` using the linear OLS, Ridge, and Lasso regression models as well as more flexible single decision tree, random forest, and gradient boosted decision tree algorithms. Models were compared using mean absolute error (MAE) and root mean squared error (RMSE). I used a spatial cross-validation method that left one state out as a test fold each iteration.
 
 # 2. Methods
 
-## 2.1 Data Collection
+This project was conducted in python in a Jupyter Notebook primarily using `scikit-learn` for machine learning models, plus `pandas` and `geopandas` for data cleaning and `matplotlib` for data visualization.
+
+## 2.1. Data Collection
 
 Data for this project came from five sources: 2026 Senate results from the Associated Press, 2020 and 2024 presidential results from the MIT Election Lab, demographic estimates from the American Community Survey (ACS), the 2020 U.S. Religion Census, and two geographic datasets (the US–Mexico border and data center locations).
 
@@ -80,29 +96,33 @@ I also built affordability measures from the ACS (renter cost burden, rent growt
 
 ### Reliability of Census estimates
 
-ACS figures are survey estimates, and in small counties their sampling error can be large relative to real differences between counties. Before modeling, I estimated the reliability of each ACS-based feature: the share of its variation across units that reflects true differences rather than sampling error.
+ACS figures are survey estimates, and in small counties their sampling error can be large relative to real differences between counties. Before modeling, I estimated the reliability of each ACS-based feature: the share of its variation that reflects true differences rather than sampling error. Because every feature is centered within its state (Section 2.2), reliability was measured on within-state variation, the variation the models actually use.
 
-I converted each ACS margin of error to a standard error by dividing by 1.645 (ACS margins are 90% intervals), then carried the errors through each derived feature using the Census Bureau's formulas for sums, proportions and ratios. For each feature,
+I converted each ACS margin of error to a standard error by dividing by 1.645 (ACS margins are 90% intervals), then carried the errors through each derived feature using the Census Bureau's formulas for sums, proportions and ratios. For each feature, with $\tilde{x}_i = \hat{x}_i - \bar{x}_{s(i)}$ denoting unit $i$'s deviation from its state mean,
 
 $$
-\text{reliability} = 1 - \frac{\text{mean}(\text{SE}_i^2)}{\text{Var}(\hat{x}_i)}
+\text{reliability} = 1 - \frac{\text{mean}\left(\tilde{\sigma}_i^2\right)}{\dfrac{1}{N - S}\sum_{i=1}^{N} \tilde{x}_i^2},
+\qquad
+\tilde{\sigma}_i^2 = \text{SE}_i^2\left(1 - \frac{2}{n_s}\right) + \frac{1}{n_s^2}\sum_{j \in s} \text{SE}_j^2
 $$
+
+where $N$ is the number of units, $S$ the number of states, and $n_s$ the number of units in unit $i$'s state $s$. The second term accounts for sampling error in the state mean itself, which matters in states with few counties, such as Delaware (3) and Rhode Island (5).
 
 I kept features with reliability above 0.70. Five features fell below the threshold and were dropped:
 
 | Feature                     | Reliability |
 |-----------------------------|-------------|
-| `pct_renters_cost_burdened` | −2.15       |
-| `rent_squeeze_pts`          | −0.03       |
-| `rent_growth_pct`           | 0.17        |
-| `income_growth_pct`         | 0.23        |
-| `unemployment_rate_acs`     | 0.64        |
+| `pct_renters_cost_burdened` | −1.048      |
+| `rent_squeeze_pts`          | 0.017       |
+| `rent_growth_pct`           | 0.135       |
+| `income_growth_pct`         | 0.234       |
+| `unemployment_rate_acs`     | 0.608       |
 
-: Table 1: Unreliable features
+: Table 1: Unreliable features (within-state reliability, 2,181 units)
 
 Negative values mean the average sampling variance exceeds the variance between counties. Growth measures were especially unreliable because each combines two noisy medians from separate survey periods. Leaving out affordability is a limitation of the models.
 
-## 2.2 Modeling
+## 2.2. Modeling
 
 ### Setup
 
@@ -123,7 +143,9 @@ All models shared the following setup:
 
 : Table 2: Model setup
 
-![Fig 2: Map of target variable relative_shift. Positive (red) counties shifted further right than their states' average across counties, negative (blue) counties shifted further left than their states' average across counties ](raw_county_swing_map.png)
+\[FIX THIS MAP\]
+
+![Fig 2: Map of target variable relative_shift. Positive (red) counties shifted further right than their states' average across counties, negative (blue) counties shifted further left than their states' average across counties](raw_county_swing_map.png)
 
 ### Features
 
@@ -198,7 +220,7 @@ $$
 Lasso is linear regression with an L1 penalty on the size of the coefficients. The penalty can shrink weak coefficients exactly to zero, so the model selects features as it fits. The penalty strength $\alpha$ is tuned by cross-validation.
 
 $$
-\hat{\boldsymbol{\beta}} = \arg\min_{\boldsymbol{\beta}} \; \sum_{i=1}^{n} \left( y_i - \beta_0 - \mathbf{x}_i^\top \boldsymbol{\beta} \right)^2 + \alpha \sum_{j=1}^{p} |\beta_j|
+\hat{\boldsymbol{\beta}} = \arg\min_{\boldsymbol{\beta}} \; \frac{1}{2n}\sum_{i=1}^{n} \left( y_i - \beta_0 - \mathbf{x}_i^\top \boldsymbol{\beta} \right)^2 + \alpha \sum_{j=1}^{p} |\beta_j|
 $$
 
 #### Ridge Regression
@@ -227,13 +249,13 @@ Here, $R_m$ is the region covered by leaf $m$, and $\mathbb{1}(\cdot)$ equals 1 
 
 #### Random Forest
 
-A random forest averages many decision trees. Each tree is grown on a *bootstrap* sample (units drawn at random with replacement), and at each split it considers only a random subset of features. Averaging over the trees reduces the variance of a single tree while keeping its ability to capture nonlinear patterns.
+A random forest averages many decision trees, each grown on a *bootstrap* sample (units drawn at random with replacement) and optionally limited to a random subset of features at each split. Averaging over the trees reduces the variance of a single tree while keeping its ability to capture nonlinear patterns. Cross-validation usually chose to consider every feature at each split, which makes the model effectively *bagging* (bootstrap aggregation).
 
 $$
 \hat{y}(\mathbf{x}) = \frac{1}{B} \sum_{b=1}^{B} T_b(\mathbf{x})
 $$
 
-Here, $B$ is the number of trees, and $T_b$ is the $b$-th tree, fit to its own bootstrap sample.
+Here, $B$ is the number of trees (200), and $T_b$ is the $b$-th tree, fit to its own bootstrap sample.
 
 #### Gradient Boosted Trees
 
@@ -264,21 +286,15 @@ The final prediction is $\hat{y}(\mathbf{x}) = F_M(\mathbf{x})$, where $M$ is th
 
 : Table 4: Model hyperparameters
 
-Notes on these choices:
+Hyperparameter grids for the tree-based models leaned toward more conservative settings than the `scikit-learn` defaults to limit model complexity: larger minimum leaf sizes for the decision tree and random forest, and smaller trees and a reduced learning rate for gradient boosting. Several selected values nonetheless fell at the less-regularized edge of their grids. The decision tree most often chose the smallest leaf size (10). The random forest chose the smallest leaf size (2), even after its leaf-size grid was extended below 5, and considered every feature at each split (`max_features=1.0`), making it effectively a bagged ensemble of trees. Gradient boosting chose the largest trees (16 leaves), and Lasso chose the smallest penalty ($\alpha$ = 0.001). By contrast, gradient boosting chose the smaller number of trees (150 of 150 and 400), and Ridge's selected penalty (α ≈ 53) fell well inside its grid. Together, these choices suggest the data could support somewhat more flexible models than anticipated, though the gains were small: gradient boosting reduced mean absolute error by only about 0.02 points relative to OLS. Extending the grids toward the less-regularized settings (smaller minimum leaf sizes, larger gradient-boosted trees and smaller Lasso penalties) is a natural next step.
 
-- Standardizing the linear models' features puts OLS coefficients in points per standard deviation, so they can be compared, and is required for Lasso and Ridge so the penalty treats every feature equally.
-- Lasso's large `max_iter` lets it converge at small $\alpha$. The tuned $\alpha$ was usually the smallest value tried, meaning the data favored almost no regularization.
-- The random forest's leaf-size grid was extended below 5 because 5 was always chosen in an earlier run.
-- Gradient boosting's early stopping was turned off because it holds out a random subset of units, which ignores state boundaries. The number of trees is instead chosen by the grouped cross-validation.
-- For interpretation, a separate depth-3 tree with the tuned leaf size was fit on all states and plotted (Section 3).
+*Note: standardizing the linear models' features puts OLS coefficients in points per standard deviation, so they can be compared, and is required for Lasso and Ridge so the penalty treats every feature equally.*
 
 # 3. Results
 
-## Overall performance
+## 3.1. Overall performance
 
-Every model beat the state-average baseline, and most did so by a large
-
-margin. The best models reduced MAE by about 25% (from roughly 3.545 to 2.67 points) and RMSE by about 29%. Beyond that, the top models were practically tied: OLS, Lasso, Ridge, the random forest and gradient boosting all fall within 0.5 points of each other on MAE. The random forest with raw Hispanic share had the lowest MAE, while gradient boosting had the lowest RMSE. Since a simple linear OLS model performed almost as well as the most flexible ones, the relationships between these features and the relative shift appear to be mostly linear. Adding the 2020-2024 shift and religion features improved the OLS model more than any change of model algorithm did (MAE 2.775 to 2.702). A single decision tree performed worst of the fitted models, reflecting how unstable individual trees are compared with their ensemble methods of random forests and gradient boosted decision trees.
+Every model beat the state-average baseline, and most did so by a large margin. The best models reduced MAE by about 25% (from roughly 3.545 to 2.67 points) and RMSE by about 29%. Beyond that, the top models were practically tied: OLS, Lasso, Ridge, the random forest and gradient boosting all fall within about 0.05 points of each other on MAE. The random forest with raw Hispanic share had the lowest MAE, while gradient boosting had the lowest RMSE. Since a simple linear OLS model performed almost as well as the most flexible ones, the relationships between these features and the relative shift appear to be mostly linear. Adding the 2020-2024 shift and religion features improved the OLS model more than any change of model algorithm did (MAE 2.775 to 2.702). A single decision tree performed worst of the fitted models, reflecting how unstable individual trees are compared with their ensemble methods of random forests and gradient boosted decision trees.
 
 | Model                                  | MAE       | RMSE      |
 |----------------------------------------|-----------|-----------|
@@ -295,11 +311,11 @@ margin. The best models reduced MAE by about 25% (from roughly 3.545 to 2.67 poi
 
 : Table 5: Model log
 
-## Drivers of predictions
+## 3.2. Drivers of predictions
 
 ### Features
 
-Both OLS and the gradient boosted trees agree closely on what matters. The same five features rank highest in both: Hispanic share, population density, Black share, median age, and the 2020-2024 shift. Counties that were more Hispanic, denser, or had shifted more toward Trump between 2020 and 2024 than the rest of their state shifted further toward Democrats in 2026, while older counties and counties with larger Black populations shifted less towards Democrats in their state. Outside these five, most features contributed relatively little. Distance to the border is the main disagreement between the models, with this feature having a sizable OLS coefficient but almost no importance in gradient boosting. This is likely due to its relationship coming almost entirely from south Texas, and disappears when Texas is the fold left out. Education, income, the fuel price indicator features, data centers, and Catholic share added little predictive value out of state.
+Both OLS and the gradient boosted trees agree closely on what matters. The same five features rank highest in both: Hispanic share, population density, Black share, median age, and the 2020-2024 shift. Counties that were more Hispanic, denser, or had shifted more toward Trump between 2020 and 2024 than the rest of their state shifted further toward Democrats in 2026, while older counties and counties with larger Black populations shifted less towards Democrats in their state. Outside these five, most features contributed relatively little. Distance to the border is the main disagreement between the models, with this feature having a sizable OLS coefficient but almost no importance in gradient boosting. This is likely due to its relationship coming almost entirely from south Texas, with the relationship not transferring across states. Education, income, the fuel price indicator features, data centers, and Catholic share added little predictive value out of state.
 
 | Feature | OLS coefficient (pts per 1 SD) | OLS rank | Gradient boosting importance (MAE increase, pts) | Gradient boosting rank |
 |---------------|---------------|---------------|---------------|---------------|
@@ -324,25 +340,27 @@ Both OLS and the gradient boosted trees agree closely on what matters. The same 
 
 #### Top features vs. `relative_shift`, measured relative to each county's state
 
-All three relationships hold outside Texas, but Texas makes the first two noticeably stronger. Hispanic share has the strongest relationship with relative shift $(r = −0.62)$: counties more Hispanic than their state shifted further toward Democrats. Excluding Texas, it weakens to $r = −0.45$, and the long tail of counties shifting 20 to 50 points beyond their state's average is almost entirely South Texas. The 2020–2024 shift shows the same pattern: counties that had moved most toward Trump in 2024 moved back toward Democrats in 2026 = $(r = −0.38)$, but the correlation roughly halves without Texas $(r = −0.20)$. Median age is the most consistent relationship: older counties shifted less toward Democrats, with similar strength inside and outside Texas $(r = 0.42$ vs. $0.37)$.
+All three relationships hold outside Texas, but Texas makes the first two noticeably stronger. Hispanic share has the strongest relationship with relative shift $(r = −0.62)$: counties more Hispanic than their state shifted further toward Democrats. Excluding Texas, it weakens to $r = −0.45$, and the long tail of counties shifting 20 to 50 points beyond their state's average is almost entirely South Texas. The 2020–2024 shift shows the same pattern: counties that had moved most toward Trump in 2024 moved back toward Democrats in 2026 = $(r = −0.38)$, but the correlation roughly halves without Texas $(r = −0.20)$. Median age is the most consistent relationship: older counties shifted less toward Democrats, with similar strength with and without Texas $(r = 0.42$ vs. $0.37)$.
 
 ![Fig. 3: Top features vs. relative shift](top_features_vs_shift.png)
 
 ### Decision Tree
 
-Fig. 4 below displays the decision tree produced in my analysis. The tree's first and most important split is on Hispanic share. Just 35 counties are more than 35 percentage points more Hispanic than their state's average, and all of them shifted strongly toward Democrats relative to their state: by 11 to 30 points, far more than any other group. The most extreme leaf on the bottom right of the tree (-30.0 points, 10 counties) is almost entirely south Texas border counties, such as Starr, Zapata, and Webb, plus one heavily Hispanic county in Texas.
+Fig. 4 below displays the first three levels of the tree produced in my analysis, truncated from six levels for readability. The tree's first and most important split is on Hispanic share. Just 35 counties are more than 35 percentage points more Hispanic than their state's average, and all of them shifted on average by 11 to 30 points, far more than any other group. The most extreme leaf on the bottom right of the tree (-30.0 points, 10 counties) is almost entirely south Texas border counties, such as Starr, Zapata, and Webb, plus one heavily Hispanic county in Kansas.
 
-Within the 35-53 point band, education adds a further split: counties with lower bachelor's(+) degree attainment than their state shifted more (-18.1) than those with higher attainment (-10.8). This interaction is something an OLS model cannot represent, which justified my further testing of more advanced algorithms.
+Within the 35-53 point band, education adds a further split: counties with lower bachelor's(+) degree attainment than their state shifted more (-18.1) than those with higher attainment (-10.8).
 
-For the other 2,000+ counties, the difference is much smaller, between -6.7 and +5.0 points, and depend on age and much smaller differences in Hispanic share. Younger counties that are moderately more Hispanic than their state average shifted toward Democrats (-6.7) while older counties with below-average Hispanic shares shifted more toward Republicans (+5.0). Important to note is that much of this swing is an artifact of south Texas' swing being so dramatic: because relative shift averages to zero within each state, south Texas large swing pushes the rest of Texas above the state average. This tree is depth limited and illustrates main patterns rather than the exact models evaluated in Table 5.
+For the other 2,000+ counties, the difference is much smaller, between -6.7 and +5.0 points, and depend on age and much smaller differences in Hispanic share. Younger counties that are moderately more Hispanic than their state average shifted toward Democrats (-6.7) while older counties with below-average Hispanic shares shifted more toward Republicans (+5.0).
 
-![Fig. 4: Single decision tree. Every split compares a county to its own state average. Leaves show the predicted relative shift in points: blue = shifted more toward Democrats than its state; red = shifted more toward Republicans than its state; n = counties in each leaf](decision_tree.png)
+![Fig. 4: First three levels of single decision tree. Every split compares a county to its own state average. Leaves show the predicted relative shift in points: blue = shifted more toward Democrats than its state; red = shifted more toward Republicans than its state; n = counties in each leaf](decision_tree.png)
 
-## Where models fail
+## 3.3. Where models fail
 
 ### OLS residual cluster map
 
 Fig. 5 shows a map of Local Moran's $I$ clusters of residuals from my OLS model. As described in section 2.2, Local Moran's $I$ is a method of spatial autocorrelation that measures statistically significant $(p<0.05)$ clusters of residuals. The map shows large clusters of D-leaning misses in south Texas, northern Michigan, and Appalachia. The miss in Appalachia is a potential limitation of my study, as the region features some of the highest Medicaid dependence in the country\[SOURCE\]. The region also crosses state lines between Ohio, Kentucky, West Virginia, and Virginia, with misses potentially being associated with the leave-one-state-out cross validation architecture of my OLS model.
+
+\[FIX THE LABELS ON THIS MAP, labels are not fully accurate\]
 
 ![Fig. 4: LISA clusters of OLS model residuals](lisa_residuals_ols.png)Fig 5: Moran's $I$ clusters of OLS model residuals, $p<0.05$
 
@@ -354,7 +372,7 @@ Fig. 6 below displays three maps of statewide MAE results, showing how far off t
 
 # 4. Discussion
 
-# Appendix 
+# Appendix
 
 ### Appendix A: ACS variables
 
