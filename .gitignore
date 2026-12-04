@@ -19,3 +19,4 @@ ne_50m_land (1)/
 tl_2026_us_county/
 *.shp
 *.svgkeys.env
+*.svg
