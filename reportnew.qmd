@@ -38,7 +38,7 @@ Many, [including Vice President Vance himself](https://www.ktvu.com/news/vice-pr
 
 ![Fig. 1: Raw margin swing from 2024 presidential to 2026 senate election (percentage points). Negative (blue) counties shifted Democrat, positive (red) counties shifted Republican](county_swing_map_new.png)
 
-This project builds several predictive models of increasing complexity to predict the relative party swing from 2024 to 2026. I chose to predict relative party swing over raw party swing in an effort to keep all counties on an equal playing field within a state: unique state features such as candidate chosen were thus removed from what the model was trying to predict. As a result of this choice, I also centered all other features This means that any feature, such as percent Hispanic or median age, is measured relative to its states' average. For data from the US Census, estimate reliability was assessed before any feature was added to the models.
+This project builds several predictive models of increasing complexity to predict the relative party swing from 2024 to 2026. I chose to predict relative party swing over raw party swing in an effort to keep all counties on an equal playing field within a state: unique state features such as candidate chosen were thus removed from what the model was trying to predict. As a result of this choice, I also centered all other features. This means that any feature, such as percent Hispanic or median age, is measured relative to its states' average. For data from the US Census, estimate reliability was assessed before any feature was added to the models.
 
 Models included demographic data from the US Census American Community Survey (ACS), religious data from the 2020 US Religion Census, distance to the southern border, presence of data centers, and fuel dependence indicators from the ACS such as mean commute time and percent of households owning no vehicles.
 
@@ -46,7 +46,7 @@ This project builds six main models in Python's `scikit-learn` using the linear 
 
 # 2. Methods
 
-This project was conducted in python in a Jupyter Notebook primarily using `scikit-learn` for machine learning models, plus `pandas` and `geopandas` for data cleaning and `matplotlib` for data visualization.
+This project was conducted in python in a Jupyter Notebook primarily using `scikit-learn` for machine learning models, plus `pandas` and `geopandas` for data cleaning and `matplotlib` for data visualization. My primary workflow was first collecting features, then running each model, and finally comparing models and producing visualizations.
 
 ## 2.1. Data Collection
 
