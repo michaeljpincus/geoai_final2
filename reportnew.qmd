@@ -354,7 +354,7 @@ For the other 2,000+ counties, the difference is much smaller, between -6.7 and 
 
 ### OLS residual cluster map
 
-Fig. 5 shows a map of Local Moran's $I$ clusters of residuals from my OLS model. As described in section 2.2, Local Moran's $I$ is a method of spatial autocorrelation that measures statistically significant $(p<0.05)$ clusters of residuals. The map shows large clusters of D-leaning misses in south Texas, northern Michigan, and Appalachia. The miss in Appalachia is a potential limitation of my study, as the region features some of the highest Medicaid dependence in the country\[SOURCE\]. The region also crosses state lines between Ohio, Kentucky, West Virginia, and Virginia, with misses potentially being associated with the leave-one-state-out cross validation architecture of my OLS model.
+Fig. 5 shows a map of Local Moran's $I$ clusters of residuals from my OLS model. As described in section 2.2, Local Moran's $I$ is a method of spatial autocorrelation that measures statistically significant $(p<0.05)$ clusters of residuals. The map shows large clusters of D-leaning misses in south Texas, northern Michigan, and Appalachia. The miss in Appalachia is a potential limitation of my study, as the region features [some of the highest Medicaid dependence in the country](https://pmc.ncbi.nlm.nih.gov/articles/PMC9192113/). The region also crosses state lines between Ohio, Kentucky, West Virginia, and Virginia, with misses potentially being associated with the leave-one-state-out cross validation architecture of my OLS model.
 
 ![Fig. 4: LISA clusters of OLS model residuals](lisa_residuals_ols.png)Fig 5: Moran's $I$ clusters of OLS model residuals, $p<0.05$
 
