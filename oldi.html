@@ -9,7 +9,7 @@
 <meta name="author" content="Michael Pincus">
 <meta name="dcterms.date" content="2026-11-26">
 
-<title>Modeling voter swing in the 2026 United States Senate Election</title>
+<title>Modeling voter swing from 2024 in the 2026 United States Senate Election</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -106,12 +106,7 @@ window.Quarto = {
   <li><a href="#drivers-of-predictions" id="toc-drivers-of-predictions" class="nav-link" data-scroll-target="#drivers-of-predictions">3.2. Drivers of predictions</a></li>
   <li><a href="#where-models-fail" id="toc-where-models-fail" class="nav-link" data-scroll-target="#where-models-fail">3.3. Where models fail</a></li>
   </ul></li>
-  <li><a href="#discussion" id="toc-discussion" class="nav-link" data-scroll-target="#discussion">4. Discussion</a>
-  <ul class="collapse">
-  <li><a href="#what-i-learned" id="toc-what-i-learned" class="nav-link" data-scroll-target="#what-i-learned">4.1. What I learned</a></li>
-  <li><a href="#limitations" id="toc-limitations" class="nav-link" data-scroll-target="#limitations">4.2. Limitations</a></li>
-  <li><a href="#next-steps" id="toc-next-steps" class="nav-link" data-scroll-target="#next-steps">4.3. Next steps</a></li>
-  </ul></li>
+  <li><a href="#discussion" id="toc-discussion" class="nav-link" data-scroll-target="#discussion">4. Discussion</a></li>
   <li><a href="#appendix" id="toc-appendix" class="nav-link" data-scroll-target="#appendix">Appendix</a></li>
   </ul>
 </nav>
@@ -120,7 +115,7 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Modeling voter swing in the 2026 United States Senate Election</h1>
+<h1 class="title">Modeling voter swing from 2024 in the 2026 United States Senate Election</h1>
 <p class="subtitle lead">A survey of machine learning methods</p>
 </div>
 
@@ -152,21 +147,22 @@ window.Quarto = {
 
 <section id="introduction" class="level1">
 <h1>1. Introduction</h1>
-<p>The 2026 United States midterm elections was <a href="https://www.newsweek.com/ron-desantis-issues-dire-prediction-for-gop-after-stunning-midterm-defeat-12666035">dubbed</a> “close to an extinction-level event” for the Republican party by Florida Governor Ron DeSantis. Democratic candidates flipped Senate seats in states previously won by Donald Trump by wide margins including Mississippi, Kansas, and Texas.</p>
-<p>Many, <a href="https://www.ktvu.com/news/vice-president-vance-names-iran-war-real-reason-gop-lost-midterms">including Vice President Vance himself</a>, attributed the dramatic election results to voters’ dissatisfaction with the US and Israel’s war with Iran, driving up <a href="https://www.inquirer.com/politics/nation/donald-trump-high-prices-poll-20261001.html">gas prices</a> across the country. Much of what drove voters towards Trump in 2024 has been <a href="https://www.cbsnews.com/news/exit-polls-2024-presidential-election/">associated</a> with concerns about inflation and the cost of living under the Biden administration, an issue many now <a href="https://www.ajc.com/news/2026/10/most-americans-blame-trump-for-high-prices-as-midterms-approach-a-new-ap-norc-poll-finds/">blame</a> the second Trump administration for worsening.</p>
+<p>[INCLUDE SOURCES]</p>
+<p>The 2026 United States midterm elections was dubbed “close to an extinction-level event” for the Republican party by Florida Governor Ron DeSantis. Democratic candidates flipped Senate seats in states previously won by Donald Trump by wide margins including Mississippi, Kansas, and Texas.</p>
+<p>Many, including Vice President Vance himself, attributed the dramatic election results to voters’ dissatisfaction with the US and Israel’s war with Iran, driving up gas prices across the country. Much of what drove voters towards Trump in 2024 has been associated with concerns about inflation and the cost of living under the Biden administration, an issue many have attributed the second Trump administration to worsening.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="county_swing_map_new.png" class="img-fluid figure-img"></p>
-<figcaption>Fig. 1: Raw margin swing from 2024 presidential to 2026 senate election (percentage points). Negative (blue) counties shifted Democrat, positive (red) counties shifted Republican</figcaption>
+<p><img src="county_swing_map.png" class="img-fluid figure-img"></p>
+<figcaption>Fig. 1: Raw margin swing from 2024 presidential to 2026 senate election. Negative (blue) counties shifted Democrat, positive (red) counties shifted Republican</figcaption>
 </figure>
 </div>
-<p>This project builds several predictive models of increasing complexity to predict the relative party swing from 2024 to 2026. I chose to predict relative party swing over raw party swing in an effort to keep all counties on an equal playing field within a state: unique state features such as candidate chosen were thus removed from what the model was trying to predict. As a result of this choice, I also centered all other features. This means that any feature, such as percent Hispanic or median age, is measured relative to its states’ average. For data from the US Census, estimate reliability was assessed before any feature was added to the models.</p>
+<p>This project builds several predictive models of increasing complexity to predict the relative party swing from 2024 to 2026. I chose to predict relative party swing over raw party swing in an effort to keep all counties on an equal playing field within a state: unique state features such as candidate chosen were thus removed from what the model was trying to predict. As a result of this choice, I also centered all other features This means that any feature, such as percent Hispanic or median age, is measured relative to its states’ average. For data from the US Census, estimate reliability was assessed before any feature was added to the models.</p>
 <p>Models included demographic data from the US Census American Community Survey (ACS), religious data from the 2020 US Religion Census, distance to the southern border, presence of data centers, and fuel dependence indicators from the ACS such as mean commute time and percent of households owning no vehicles.</p>
 <p>This project builds six main models in Python’s <code>scikit-learn</code> using the linear OLS, Ridge, and Lasso regression models as well as more flexible single decision tree, random forest, and gradient boosted decision tree algorithms. Models were compared using mean absolute error (MAE) and root mean squared error (RMSE). I used a spatial cross-validation method that left one state out as a test fold each iteration.</p>
 </section>
 <section id="methods" class="level1">
 <h1>2. Methods</h1>
-<p>This project was conducted in python in a Jupyter Notebook primarily using <code>scikit-learn</code> for machine learning models, plus <code>pandas</code> and <code>geopandas</code> for data cleaning and <code>matplotlib</code> for data visualization. My primary workflow was first collecting features, then running each model, and finally comparing models and producing visualizations.</p>
+<p>This project was conducted in python in a Jupyter Notebook primarily using <code>scikit-learn</code> for machine learning models, plus <code>pandas</code> and <code>geopandas</code> for data cleaning and <code>matplotlib</code> for data visualization.</p>
 <section id="data-collection" class="level2">
 <h2 class="anchored" data-anchor-id="data-collection">2.1. Data Collection</h2>
 <p>Data for this project came from five sources: 2026 Senate results from the Associated Press, 2020 and 2024 presidential results from the MIT Election Lab, demographic estimates from the American Community Survey (ACS), the 2020 U.S. Religion Census, and two geographic datasets (the US–Mexico border and data center locations).</p>
@@ -327,10 +323,11 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
+<p>[FIX THIS MAP]</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="raw_county_swing_map.png" class="img-fluid figure-img"></p>
-<figcaption>Fig 2: Map of target variable relative_shift, the swing from 2024 to 2026, relative to state average (in percentage points). Positive (red) counties shifted further right than their states’ average across counties, negative (blue) counties shifted further left than their states’ average across counties</figcaption>
+<figcaption>Fig 2: Map of target variable relative_shift. Positive (red) counties shifted further right than their states’ average across counties, negative (blue) counties shifted further left than their states’ average across counties</figcaption>
 </figure>
 </div>
 </section>
@@ -584,7 +581,7 @@ r_{i}^{(m)} = y_i - F_{m-1}(\mathbf{x}_i)
 </tr>
 </tbody>
 </table>
-<p>Hyperparameter grids for the tree-based models leaned toward more conservative settings than the <code>scikit-learn</code> defaults to limit model complexity: larger minimum leaf sizes for the decision tree and random forest, and smaller trees and a reduced learning rate for gradient boosting. Several selected values nonetheless fell at the less-regularized edge of their grids. The decision tree most often chose the smallest leaf size (10). The random forest chose the smallest leaf size (2), even after its leaf-size grid was extended below 5, and considered every feature at each split (<code>max_features=1.0</code>), making it effectively a bagged ensemble of trees. Gradient boosting chose the largest trees (16 leaves), and Lasso chose the smallest penalty (<span class="math inline">\(\alpha\)</span> = 0.001). By contrast, gradient boosting chose the smaller number of trees (150 of 150 and 400), and Ridge’s selected penalty (<span class="math inline">\(\alpha\)</span> ≈ 53) fell well inside its grid. Together, these choices suggest the data could support somewhat more flexible models than anticipated, though the gains were small: gradient boosting reduced mean absolute error by only about 0.02 points relative to OLS. Extending the grids toward the less-regularized settings (smaller minimum leaf sizes, larger gradient-boosted trees and smaller Lasso penalties) is a natural next step.</p>
+<p>Hyperparameter grids for the tree-based models leaned toward more conservative settings than the <code>scikit-learn</code> defaults to limit model complexity: larger minimum leaf sizes for the decision tree and random forest, and smaller trees and a reduced learning rate for gradient boosting. Several selected values nonetheless fell at the less-regularized edge of their grids. The decision tree most often chose the smallest leaf size (10). The random forest chose the smallest leaf size (2), even after its leaf-size grid was extended below 5, and considered every feature at each split (<code>max_features=1.0</code>), making it effectively a bagged ensemble of trees. Gradient boosting chose the largest trees (16 leaves), and Lasso chose the smallest penalty (<span class="math inline">\(\alpha\)</span> = 0.001). By contrast, gradient boosting chose the smaller number of trees (150 of 150 and 400), and Ridge’s selected penalty (α ≈ 53) fell well inside its grid. Together, these choices suggest the data could support somewhat more flexible models than anticipated, though the gains were small: gradient boosting reduced mean absolute error by only about 0.02 points relative to OLS. Extending the grids toward the less-regularized settings (smaller minimum leaf sizes, larger gradient-boosted trees and smaller Lasso penalties) is a natural next step.</p>
 <p><em>Note: standardizing the linear models’ features puts OLS coefficients in points per standard deviation, so they can be compared, and is required for Lasso and Ridge so the penalty treats every feature equally.</em></p>
 </section>
 </section>
@@ -784,7 +781,7 @@ r_{i}^{(m)} = y_i - F_{m-1}(\mathbf{x}_i)
 <p><em>OLS coefficients come from the model fit on all states; OLS ranks are by the absolute value of the coefficient. Gradient boosting importance is the rise in out-of-state MAE when a feature is shuffled, averaged across the leave-one-state-out folds. Negative coefficients mean a stronger shift toward Democrats than the state average.</em></p>
 <section id="top-features-vs.-relative_shift-measured-relative-to-each-countys-state" class="level4">
 <h4 class="anchored" data-anchor-id="top-features-vs.-relative_shift-measured-relative-to-each-countys-state">Top features vs.&nbsp;<code>relative_shift</code>, measured relative to each county’s state</h4>
-<p>All three relationships hold outside Texas, but Texas makes the first two noticeably stronger. Hispanic share has the strongest relationship with relative shift <span class="math inline">\((r = −0.62)\)</span>: counties more Hispanic than their state shifted further toward Democrats. Excluding Texas, it weakens to <span class="math inline">\(r = −0.45\)</span>, and the long tail of counties shifting 20 to 50 points beyond their state’s average is almost entirely South Texas. The 2020–2024 shift shows the same pattern: counties that had moved most toward Trump in 2024 moved back toward Democrats in 2026 <span class="math inline">\((r = −0.38)\)</span>, but the correlation roughly halves without Texas <span class="math inline">\((r = −0.20)\)</span>. Median age is the most consistent relationship: older counties shifted less toward Democrats, with similar strength with and without Texas <span class="math inline">\((r = 0.42\)</span> vs.&nbsp;<span class="math inline">\(0.37)\)</span>.</p>
+<p>All three relationships hold outside Texas, but Texas makes the first two noticeably stronger. Hispanic share has the strongest relationship with relative shift <span class="math inline">\((r = −0.62)\)</span>: counties more Hispanic than their state shifted further toward Democrats. Excluding Texas, it weakens to <span class="math inline">\(r = −0.45\)</span>, and the long tail of counties shifting 20 to 50 points beyond their state’s average is almost entirely South Texas. The 2020–2024 shift shows the same pattern: counties that had moved most toward Trump in 2024 moved back toward Democrats in 2026 = <span class="math inline">\((r = −0.38)\)</span>, but the correlation roughly halves without Texas <span class="math inline">\((r = −0.20)\)</span>. Median age is the most consistent relationship: older counties shifted less toward Democrats, with similar strength with and without Texas <span class="math inline">\((r = 0.42\)</span> vs.&nbsp;<span class="math inline">\(0.37)\)</span>.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="top_features_vs_shift.png" class="img-fluid figure-img"></p>
@@ -811,6 +808,7 @@ r_{i}^{(m)} = y_i - F_{m-1}(\mathbf{x}_i)
 <section id="ols-residual-cluster-map" class="level3">
 <h3 class="anchored" data-anchor-id="ols-residual-cluster-map">OLS residual cluster map</h3>
 <p>Fig. 5 shows a map of Local Moran’s <span class="math inline">\(I\)</span> clusters of residuals from my OLS model. As described in section 2.2, Local Moran’s <span class="math inline">\(I\)</span> is a method of spatial autocorrelation that measures statistically significant <span class="math inline">\((p&lt;0.05)\)</span> clusters of residuals. The map shows large clusters of D-leaning misses in south Texas, northern Michigan, and Appalachia. The miss in Appalachia is a potential limitation of my study, as the region features some of the highest Medicaid dependence in the country[SOURCE]. The region also crosses state lines between Ohio, Kentucky, West Virginia, and Virginia, with misses potentially being associated with the leave-one-state-out cross validation architecture of my OLS model.</p>
+<p>[FIX THE LABELS ON THIS MAP, labels are not fully accurate]</p>
 <p><img src="lisa_residuals_ols.png" class="img-fluid" alt="Fig. 4: LISA clusters of OLS model residuals">Fig 5: Moran’s <span class="math inline">\(I\)</span> clusters of OLS model residuals, <span class="math inline">\(p&lt;0.05\)</span></p>
 </section>
 <section id="how-well-models-predicted-states-they-never-saw" class="level3">
@@ -827,23 +825,6 @@ r_{i}^{(m)} = y_i - F_{m-1}(\mathbf{x}_i)
 </section>
 <section id="discussion" class="level1">
 <h1>4. Discussion</h1>
-<section id="what-i-learned" class="level2">
-<h2 class="anchored" data-anchor-id="what-i-learned">4.1. What I learned</h2>
-<p>Every model beat the state-average baseline, but the simplest and most flexible models ended up close together. OLS came within 0.04 points of the best MAE (2.702 vs.&nbsp;2.665), so the relationships between these features and relative shift appear to be mostly linear. Choosing better features mattered more than choosing a better algorithm. Adding the 2020–2024 shift and religion features improved OLS more than switching to random forests or gradient boosting did.</p>
-<p>The models also agreed on what drove the swing. Compared with the rest of their state, counties that were more Hispanic, denser, younger, or had moved further toward Trump between 2020 and 2024 shifted more toward Democrats in 2026. Taken together, this suggests part of the 2024 swing toward Trump reversed, and it reversed most where that swing had been largest. Hispanic share was the strongest single predictor. The random forest also improved when it was given the absolute Hispanic share, which suggests heavily Hispanic counties moved in similar ways regardless of their state. Much of this signal comes from South Texas, however, and the relationship weakens noticeably once Texas is removed. Median age was the most consistent relationship across states.</p>
-<p>The fuel dependence features (commute time, share driving alone, share without a vehicle) added almost no predictive value. This does not mean gas prices were unimportant. Because the target and every feature are centered within each state, the models only measure how counties differ from others in their state, so any national or statewide effect of gas prices is removed by design. The results only suggest that counties more dependent on driving did not swing much more than other counties in the same state.</p>
-</section>
-<section id="limitations" class="level2">
-<h2 class="anchored" data-anchor-id="limitations">4.2. Limitations</h2>
-<p>The target compares a presidential election to Senate elections. Centering removes statewide effects such as the candidates themselves, but not local ones, such as a candidate’s home region, split-ticket voting, or differences in midterm turnout. County-level results also can’t separate voters who changed their minds from voters who stayed home or newly turned out, and patterns across counties don’t necessarily describe individual voters.</p>
-<p>Several data limitations also apply. Results were collected by hand before every state had certified. The affordability measures failed the reliability check, so the cost-of-living explanation discussed in the introduction could not be tested directly. Alaska and the four states without a Democratic nominee were excluded, which leaves out a number of rural Western states.</p>
-<p>South Texas has an outsized influence on the strongest relationships. Under leave-one-state-out validation, Texas is predicted by a model trained on few comparable counties, which helps explain its higher error. Residuals also still cluster in South Texas, northern Michigan and Appalachia, so the models are missing regional factors. Appalachia in particular crosses state lines, which state-centering cannot account for.</p>
-<p>Finally, several selected hyperparameters fell at the edge of their grids (Section 2.2), so the tree-based models may not be fully tuned.</p>
-</section>
-<section id="next-steps" class="level2">
-<h2 class="anchored" data-anchor-id="next-steps">4.3. Next steps</h2>
-<p>The most direct next step is extending the hyperparameter grids toward less-regularized settings, to see whether the flexible models can pull further ahead of OLS. Adding features for the regional misses, such as Medicaid enrollment for Appalachia, could also help. Testing spatial models, such as a spatial lag of neighboring counties’ features, could reduce the clustering of residuals that state-centering misses. Turnout data would help separate changes in who voted from voters switching parties. Running the same models on another election, such as the 2016 to 2018 shift, would show whether these patterns are specific to 2026 or typical of midterms under a sitting Republican president. Finally, the models should be re-run with certified results once every state has finalized its totals.</p>
-</section>
 </section>
 <section id="appendix" class="level1">
 <h1>Appendix</h1>
